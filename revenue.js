@@ -3,9 +3,19 @@
 import { money, esc, toDate } from './panel.js?v=20261125c';
 const dateKey = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 /* Quán thực nhận = tiền món − giảm giá − phí ship quán hỗ trợ + phần giảm giá do Lâm Thao Ăn Gì chịu (platformOff: khách được giảm nhưng quán vẫn nhận đủ, Admin bù lại) */
-export const earned = o => o.status === 'done' && !['delivery','errand'].includes(o.type) ? Math.max(0, Number(o.subtotal || 0) - Number(o.discount || 0) + Number(o.platformOff || 0) - Number(o.shopShip || 0)) : 0;
+/* Đơn 29/11/2026 (giờ VN) Admin chịu giảm 10% nhưng chưa ghi platformOff: tự nhận ra đơn giảm đúng 10% tiền món và coi như Admin tài trợ (cộng vào ví quán). Đơn đã có platformOff thì giữ nguyên, không cộng đôi. */
+export const BACKFILL_SPONSOR = { from: Date.UTC(2026, 10, 28, 17, 0, 0), to: Date.UTC(2026, 10, 29, 17, 0, 0), pct: 10 };
+export const sponsorOf = o => {
+  if (!o || o.status !== 'done' || ['delivery','errand'].includes(o.type)) return 0;
+  const v = Number(o.platformOff || 0); if (v > 0) return v;
+  const d = toDate(o.createdAt || o.updatedAt), t = d ? d.getTime() : 0;
+  if (!(t >= BACKFILL_SPONSOR.from && t < BACKFILL_SPONSOR.to)) return 0;
+  const sub = Number(o.subtotal || 0), off = Math.round(sub * BACKFILL_SPONSOR.pct / 100);
+  return sub > 0 && Math.abs(Number(o.discount || 0) - off) <= 1 ? off : 0;
+};
+export const earned = o => o.status === 'done' && !['delivery','errand'].includes(o.type) ? Math.max(0, Number(o.subtotal || 0) - Number(o.discount || 0) + sponsorOf(o) - Number(o.shopShip || 0)) : 0;
 /* Số tiền Admin phải bù cho quán của 1 đơn (chỉ đơn đã giao thành công) */
-export const subsidyOf = o => o.status === 'done' && !['delivery','errand'].includes(o.type) ? Math.max(0, Number(o.platformOff || 0)) : 0;
+export const subsidyOf = o => Math.max(0, sponsorOf(o));
 /* Ví nhà bán hàng: số tiền Admin tài trợ (platformOff) của đơn đã giao được CỘNG VÀO VÍ quán. Chỉ tính đơn tạo từ mốc này trở đi (00:00 12/11/2026 giờ VN) để không tính lại những đơn trước đây đã bù lỗ theo ngày. */
 export const SPONSOR_WALLET_FROM = Date.UTC(2026, 10, 11, 17, 0, 0);
 export const walletCredit = o => { const v = subsidyOf(o); if (!v) return 0; const d = toDate(o.createdAt || o.updatedAt); return d && d.getTime() >= SPONSOR_WALLET_FROM ? v : 0; };
