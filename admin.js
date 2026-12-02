@@ -10,8 +10,7 @@ const SAMPLE = [
   { name:'Cơm Tấm Minh Tâm', cat:'Cơm • Món Việt', group:['Cơm', 'Món Việt'], desc:'Cơm tấm sườn nướng.', img:'comtam.jpg', eta:'20 - 30 phút', shipFee:15000, freeShipMin:100000, sale:0, open:true, menu:[{ name:'Cơm tấm sườn nướng', price:50000, available:true }] },
 ];
 
-/* Một bộ mã dùng cho 2 vai trò: Admin (đủ tất cả) và Quản lý (MGR = true: chỉ Đơn hàng, Gọi ship, Thời tiết xấu) */
-function build(root, me, MGR) {
+export const panel = { key:'admin', title:'Quản trị', roles:['admin'], render(root, me) {
   let tab = 'orders', shops = [], orders = [], live = [], hist = [], histDone = false, histBusy = false, histTotal = null, histErr = '', revRows = null, revBusy = false, revAt = 0, revErr = '', revCalls = null, callsErr = '', shipFs = null, users = [], sync = {}, syncBusy = '', syncMsg = '', promos = [], allPayouts = [], settings = {}, edit = null, ofil = 'all', err = '', imp = null, impBusy = false, ufil = 'seller', mk = null, rp = null, period = 'month', revShop = 'all', paste = null, sel = new Set(), bh = { open:'06:00', close:'21:00' };
   const shopName = id => shops.find(s => s.id === id)?.name || '(đã xóa)';
 
@@ -65,11 +64,11 @@ function build(root, me, MGR) {
       ${l.length ? l.map(o => `<div class="card"><div class="row sb"><b>#${esc(o.code)} · ${esc(o.shopName)}</b><span>${payBadge(o)} ${badge(o.status)}</span></div>
       <div class="muted">${fmtTime(o.createdAt)} · ${esc(o.customerName)} ${esc(o.customerPhone)} · ${esc(o.address)}</div>
       <ul class="items">${(o.items || []).map(i => `<li>${i.qty} x ${esc(i.name)}</li>`).join('')}</ul>
-      ${!MGR && o.payment === 'bank' ? `<div class="payrow">${o.payStatus === 'paid' ? `<button class="btn sm o" data-paid="${o.id}:0">Bỏ xác nhận</button>` : `<button class="btn sm" data-paid="${o.id}:1">Xác nhận đã nhận ${money(o.total)}</button><button class="btn sm o" data-tocash="${o.id}">Đổi sang tiền mặt</button>`}<span class="muted">Nội dung CK: <b>${esc(o.code)}</b>${o.customerPaid && o.payStatus !== 'paid' ? ' · khách báo đã chuyển' : ''}</span></div>` : ''}
+      ${o.payment === 'bank' ? `<div class="payrow">${o.payStatus === 'paid' ? `<button class="btn sm o" data-paid="${o.id}:0">Bỏ xác nhận</button>` : `<button class="btn sm" data-paid="${o.id}:1">Xác nhận đã nhận ${money(o.total)}</button><button class="btn sm o" data-tocash="${o.id}">Đổi sang tiền mặt</button>`}<span class="muted">Nội dung CK: <b>${esc(o.code)}</b>${o.customerPaid && o.payStatus !== 'paid' ? ' · khách báo đã chuyển' : ''}</span></div>` : ''}
       <div class="row sb"><span><b class="total">${money(o.total)}</b> <span class="muted">${o.shipperName ? '· Shipper: ' + esc(o.shipperName) + ' ' + esc(o.shipperPhone || '') : ''}</span></span>
       <select data-ost="${o.id}" style="width:auto">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${o.status === k ? 'selected' : ''}>${v[0]}</option>`).join('')}</select></div></div>`).join('') : '<div class="empty">Chưa có đơn</div>'}
-      ${MGR ? '<div class="card muted" style="text-align:center">Hiển thị các đơn đang xử lý (cập nhật tức thì). Đơn đã hoàn thành / hủy do Admin xem trong báo cáo.</div>' : `${syncBox('orders')}<div class="card" style="text-align:center"><p class="muted" style="margin:0 0 8px">Đơn <b>đang xử lý</b> cập nhật tức thì. Đơn đã hoàn thành / hủy lấy từ <b>Google Sheet</b> (không tốn lượt đọc Firestore).${histErr ? `<br><span style="color:var(--red)">${esc(histErr)}</span>` : ''}${histTotal != null ? `<br>Đã tải ${hist.length.toLocaleString('vi-VN')} / ${histTotal.toLocaleString('vi-VN')} đơn trong Sheet.` : ''}</p>
-      ${histDone && !histErr ? '' : `<div class="row" style="justify-content:center"><button class="btn sm" data-histmore ${histBusy ? 'disabled' : ''}>${histBusy ? 'Đang tải…' : hist.length ? 'Tải thêm đơn cũ' : 'Tải lịch sử đơn'}</button><button class="btn sm o" data-histall ${histBusy ? 'disabled' : ''}>Tải tất cả</button></div>`}</div>`}`;
+      ${syncBox('orders')}<div class="card" style="text-align:center"><p class="muted" style="margin:0 0 8px">Đơn <b>đang xử lý</b> cập nhật tức thì. Đơn đã hoàn thành / hủy lấy từ <b>Google Sheet</b> (không tốn lượt đọc Firestore).${histErr ? `<br><span style="color:var(--red)">${esc(histErr)}</span>` : ''}${histTotal != null ? `<br>Đã tải ${hist.length.toLocaleString('vi-VN')} / ${histTotal.toLocaleString('vi-VN')} đơn trong Sheet.` : ''}</p>
+      ${histDone && !histErr ? '' : `<div class="row" style="justify-content:center"><button class="btn sm" data-histmore ${histBusy ? 'disabled' : ''}>${histBusy ? 'Đang tải…' : hist.length ? 'Tải thêm đơn cũ' : 'Tải lịch sử đơn'}</button><button class="btn sm o" data-histall ${histBusy ? 'disabled' : ''}>Tải tất cả</button></div>`}</div>`;
   };
 
   const byOrder = (a, b) => (a.order ?? 9999) - (b.order ?? 9999) || String(a.name || '').localeCompare(String(b.name || ''), 'vi');
@@ -137,7 +136,7 @@ function build(root, me, MGR) {
       <div class="row" style="margin-top:16px"><button class="btn" data-saveshop>Lưu</button><button class="btn gray" data-cancel>Hủy</button></div></div>`;
   }
 
-  const ROLES = [['seller', 'Nhà bán hàng'], ['shipper', 'Shipper'], ['manager', 'Quản lý'], ['customer', 'Khách hàng'], ['admin', 'Admin']];
+  const ROLES = [['seller', 'Nhà bán hàng'], ['shipper', 'Shipper'], ['customer', 'Khách hàng'], ['admin', 'Admin']];
   const flat = x => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
   const roleSel = u => `<select data-urole="${u.uid}" style="width:auto">${ROLES.map(([r, l]) => `<option value="${r}" ${u.role === r ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
   /* Giờ khách đăng ký tài khoản (tài khoản cũ chưa có ghi nhận thì hiện —) */
@@ -145,9 +144,9 @@ function build(root, me, MGR) {
   const byNewest = (a, b) => (toDate(b.createdAt)?.getTime() || 0) - (toDate(a.createdAt)?.getTime() || 0);
   const userTable = (role, list) => {
     list = [...list].sort(byNewest);
-    const isS = role === 'seller', hasZ = isS || role === 'shipper', cols = 5 + (isS ? 1 : 0) + (hasZ ? 1 : 0);
+    const isS = role === 'seller', hasZ = isS || role === 'shipper', cols = 5 + (isS ? 1 : 0) + (hasZ ? 1 : 0) + (role === 'shipper' ? 1 : 0);
     const zalo = u => `<td><input type="text" data-uzalo="${u.uid}" value="${esc(u.zaloId || '')}" placeholder="Zalo ID (nhận báo đơn)" style="min-width:150px"></td>`;
-    return `<div class="card" style="overflow:auto"><table><tr><th>Tên</th><th>SĐT</th><th>Đăng ký lúc</th>${isS ? '<th>Cửa hàng</th>' : ''}${hasZ ? '<th>Zalo ID</th>' : ''}<th>Vai trò</th><th>Mật khẩu</th></tr>${list.length ? list.map(u => `<tr><td>${esc(u.name)}</td><td>${esc(u.phone)}</td><td style="white-space:nowrap">${regAt(u) ? esc(regAt(u)) : '<span class="muted">—</span>'}</td>${isS ? `<td><select data-ushop="${u.uid}" style="width:auto"><option value="">— chọn quán —</option>${shops.map(s => `<option value="${s.id}" ${u.shopId === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>${!u.shopId ? '<br><span class="badge warn">Chưa gán quán</span>' : (shops.some(s => s.id === u.shopId) ? '' : '<br><span class="badge warn">Quán đã gán không còn tồn tại – hãy chọn lại</span>')}</td>` : ''}${hasZ ? zalo(u) : ''}<td>${roleSel(u)}</td><td><button class="btn sm o" data-rp="${u.uid}">Đặt lại MK</button></td></tr>`).join('') : `<tr><td colspan="${cols}" class="muted">Chưa có ai trong nhóm này</td></tr>`}</table></div>`;
+    return `<div class="card" style="overflow:auto"><table><tr><th>Tên</th><th>SĐT</th><th>Đăng ký lúc</th>${isS ? '<th>Cửa hàng</th>' : ''}${hasZ ? '<th>Zalo ID</th>' : ''}${role === 'shipper' ? '<th>Đội trưởng</th>' : ''}<th>Vai trò</th><th>Mật khẩu</th></tr>${list.length ? list.map(u => `<tr><td>${esc(u.name)}</td><td>${esc(u.phone)}</td><td style="white-space:nowrap">${regAt(u) ? esc(regAt(u)) : '<span class="muted">—</span>'}</td>${isS ? `<td><select data-ushop="${u.uid}" style="width:auto"><option value="">— chọn quán —</option>${shops.map(s => `<option value="${s.id}" ${u.shopId === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>${!u.shopId ? '<br><span class="badge warn">Chưa gán quán</span>' : (shops.some(s => s.id === u.shopId) ? '' : '<br><span class="badge warn">Quán đã gán không còn tồn tại – hãy chọn lại</span>')}</td>` : ''}${hasZ ? zalo(u) : ''}${role === 'shipper' ? `<td><label class="sw" style="margin:0"><input type="checkbox" data-uleader="${u.uid}" ${u.leader === true ? 'checked' : ''}>Đội trưởng</label></td>` : ''}<td>${roleSel(u)}</td><td><button class="btn sm o" data-rp="${u.uid}">Đặt lại MK</button></td></tr>`).join('') : `<tr><td colspan="${cols}" class="muted">Chưa có ai trong nhóm này</td></tr>`}</table></div>`;
   };
   /* Rà soát dữ liệu: số "Nhà bán hàng (n)" là số TÀI KHOẢN, không phải số quán. Thẻ này chỉ ra quán nào chưa có chủ, tài khoản nào gán sai quán, quán nào trùng tên */
   const auditCard = () => {
@@ -327,8 +326,7 @@ function build(root, me, MGR) {
     const pend = live.filter(o => o.status === 'pending').length;
     const pn = presence.filter(presOn).length;
     const T = [['revenue', '📊 Doanh thu'], ['shopwallet', `🏪 Ví quán${allPayouts.some(p => p.kind === 'shop' && p.status === 'pending') ? `<span class="n">${allPayouts.filter(p => p.kind === 'shop' && p.status === 'pending').length}</span>` : ''}`], ['wallet', `👛 Ví tài xế${allPayouts.some(p => p.kind !== 'shop' && p.status === 'pending') ? `<span class="n">${allPayouts.filter(p => p.kind !== 'shop' && p.status === 'pending').length}</span>` : ''}`], ['orders', `Đơn hàng${pend ? `<span class="n">${pend}</span>` : ''}`], ['shipcalls', `🛵 Gọi ship${shipCalls.length ? `<span class="n">${shipCalls.length}</span>` : ''}`], ['shops', 'Cửa hàng'], ['online', `🟢 Shipper online<span class="n" id="pres-n" style="background:var(--g);${pn ? '' : 'display:none'}">${pn}</span>`], ['users', 'Người dùng'], ['promos', 'Khuyến mãi'], ['settings', 'Liên hệ']];
-    const TABS = MGR ? [['orders', `Đơn hàng${pend ? `<span class="n">${pend}</span>` : ''}`], ['shipcalls', `🛵 Gọi ship${shipCalls.length ? `<span class="n">${shipCalls.length}</span>` : ''}`], ['weather', '🌧 Thời tiết xấu']] : T;
-    root.innerHTML = `<div class="tabs">${TABS.map(([k, t]) => `<button class="${tab === k ? 'on' : ''}" data-t="${k}">${t}</button>`).join('')}</div><main>${err ? `<div class="card" style="color:var(--red)">${esc(err)}</div>` : ''}${{ shipcalls:shipView, revenue:revenueView, shopwallet:shopWalletView, wallet:walletView, orders:ordersView, shops:shopsView, users:usersView, online:onlineView, promos:promosView, settings:settingsView, weather:weatherView }[tab]()}</main>`;
+    root.innerHTML = `<div class="tabs">${T.map(([k, t]) => `<button class="${tab === k ? 'on' : ''}" data-t="${k}">${t}</button>`).join('')}</div><main>${err ? `<div class="card" style="color:var(--red)">${esc(err)}</div>` : ''}${{ shipcalls:shipView, revenue:revenueView, shopwallet:shopWalletView, wallet:walletView, orders:ordersView, shops:shopsView, users:usersView, online:onlineView, promos:promosView, settings:settingsView }[tab]()}</main>`;
     if (keep && $('#uq')) $('#uq').value = keep;
     applySector();
   }
@@ -359,7 +357,7 @@ function build(root, me, MGR) {
     umore = false; draw();
   };
 
-  if (!MGR) track(fb.watchShops((l, e) => { shops = l.sort((a, b) => (a.name || '').localeCompare(b.name || '', 'vi')); if (e) err = fb.errMsg(e); if (revRows) syncSold(); if (!edit || !$('#f-name')) draw(); }));
+  track(fb.watchShops((l, e) => { shops = l.sort((a, b) => (a.name || '').localeCompare(b.name || '', 'vi')); if (e) err = fb.errMsg(e); if (revRows) syncSold(); if (!edit || !$('#f-name')) draw(); }));
   /* orders = đơn đang xử lý (Firestore, realtime) + lịch sử đã tải từ Google Sheet; trùng mã thì ưu tiên bản realtime */
   const mergeOrders = () => { const ids = new Set(live.map(o => o.id)); orders = [...live, ...hist.filter(o => !ids.has(o.id))]; };
   const loadHist = async (reset) => {
@@ -390,14 +388,14 @@ function build(root, me, MGR) {
   /* sửa bản đã tải từ Sheet ngay trên màn hình (đơn realtime tự cập nhật qua Firestore) */
   const patchLocal = (id, patch) => { const h = hist.find(o => o.id === id); if (h) { Object.assign(h, patch); mergeOrders(); draw(); } };
   track(fb.watchActiveOrders((l, e) => { live = l; mergeOrders(); if (e) err = fb.errMsg(e); else err = err === fb.QUOTA_MSG ? '' : err; if (tab === 'orders') draw(); }));
-  if (!MGR) loadHist(true);
-  if (!MGR) track(fb.watchPresence((l, e) => { presence = l; if (tab === 'online') draw(); else { const b = $('#pres-n'); const n = l.filter(presOn).length; if (b) { b.textContent = n; b.style.display = n ? '' : 'none'; } } }));
+  loadHist(true);
+  track(fb.watchPresence((l, e) => { presence = l; if (tab === 'online') draw(); else { const b = $('#pres-n'); const n = l.filter(presOn).length; if (b) { b.textContent = n; b.style.display = n ? '' : 'none'; } } }));
   const presClock = setInterval(() => { if (tab === 'online') draw(); }, 60000);   // làm mới nhãn "x phút trước"
   track(() => clearInterval(presClock));
   track(fb.watchNewShipCalls((l, e) => { shipCalls = l.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0)); shipCalls.forEach(c => { const k = fb.shipPhoneKey(c.customerPhone); if (k in savedLoc) return; savedLoc[k] = null; fb.getShipCustomer(c.customerPhone).then(d => { if (!d) return; savedLoc[k] = d; if (sf && sf.id === c.id && !sf.link.trim()) { sfInit(c); draw(); return; } if (tab === 'shipcalls' && !document.activeElement?.closest?.('input,textarea,select')) draw(); }).catch(e => { console.warn('Không đọc được vị trí khách đã lưu', e); delete savedLoc[k]; }); }); if (sf && !shipCalls.some(c => c.id === sf.id)) sf = null; if (!document.activeElement?.closest?.('input,textarea,select')) draw(); }));
-  if (!MGR) track(fb.watchPromos(l => { promos = l; if (tab === 'promos') draw(); }));
-  if (!MGR) track(fb.watchPayouts(l => { allPayouts = l; draw(); }));
-  track(fb.watchSettings(s => { settings = s; if (tab === 'settings' || ((tab === 'weather' || (MGR && tab === 'shipcalls')) && !document.activeElement?.closest?.('input,textarea,select'))) draw(); }));
+  track(fb.watchPromos(l => { promos = l; if (tab === 'promos') draw(); }));
+  track(fb.watchPayouts(l => { allPayouts = l; draw(); }));
+  track(fb.watchSettings(s => { settings = s; if (tab === 'settings') draw(); }));
   /* Đếm số đơn đã giao của từng quán và lưu vào quán (trường sold) để khách thấy mục “Bán chạy”. Chạy khi Admin mở trang quản lý. */
   let soldT; const syncSold = () => { clearTimeout(soldT); soldT = setTimeout(() => {
     if (!shops.length || !revRows) return; const cnt = {};
@@ -405,7 +403,7 @@ function build(root, me, MGR) {
     shops.forEach(s => { const n = cnt[s.id] || 0; if (n > (s.sold || 0)) fb.patchShop(s.id, { sold:n }).catch(() => {}); });   // chỉ tăng: tránh ghi đè về 0 khi Sheet chưa đủ dữ liệu cũ
   }, 4000); };
   track(() => clearTimeout(soldT));
-  if (!MGR) loadUsers(); bindMenuEditor(root); bindImgUpload(root);
+  loadUsers(); bindMenuEditor(root); bindImgUpload(root);
   /* Quán tự đóng/mở theo giờ: làm mới nhãn trạng thái mỗi phút khi đang xem danh sách cửa hàng */
   const clock = setInterval(() => { if (tab === 'shops' && !edit && !mk && !imp && !paste && !document.activeElement?.closest?.('input,textarea,select')) draw(); }, 60000);
   track(() => clearInterval(clock));
@@ -439,6 +437,7 @@ function build(root, me, MGR) {
       if (t.id === 'rev-shop') { revShop = t.value; draw(); return; }
       if (t.id === 'bk-bank') { if (t.value && t.value !== 'other') $('#bk-bin').value = t.value; return; }
       if (t.dataset.ost) { await fb.patchOrder(t.dataset.ost, { status:t.value }); patchLocal(t.dataset.ost, { status:t.value }); }
+      if (t.dataset.uleader !== undefined) { await fb.patchUser(t.dataset.uleader, { leader:t.checked }); const lu = users.find(u => u.uid === t.dataset.uleader); if (lu) lu.leader = t.checked; toast(t.checked ? 'Đã đặt làm Đội trưởng shipper (được tạo đơn Gọi ship)' : 'Đã bỏ quyền Đội trưởng'); return; }
       if (t.dataset.urole) { await fb.patchUser(t.dataset.urole, { role:t.value }); users.find(u => u.uid === t.dataset.urole).role = t.value; if (ufil !== 'all') ufil = t.value; await syncNotify(); toast('Đã đổi vai trò' + (t.value === 'seller' ? ' – hãy chọn cửa hàng cho họ' : '')); draw(); }
       if (t.dataset.ushop) { await fb.patchUser(t.dataset.ushop, { shopId:t.value }); users.find(u => u.uid === t.dataset.ushop).shopId = t.value; await syncNotify(); toast('Đã gán cửa hàng'); }
       if (t.dataset.uzalo !== undefined) { const z = t.value.trim(); await fb.patchUser(t.dataset.uzalo, { zaloId:z }); users.find(u => u.uid === t.dataset.uzalo).zaloId = z; await syncNotify(); toast('Đã lưu Zalo ID'); }
@@ -449,7 +448,7 @@ function build(root, me, MGR) {
     const g = s => e.target.closest(s);
     if (g('[data-period]')) { period = g('[data-period]').dataset.period; draw(); return; }
     if (g('[data-revshop]')) { revShop = g('[data-revshop]').dataset.revshop; draw(); return; }
-    if (g('[data-t]')) { tab = g('[data-t]').dataset.t; edit = null; mk = null; rp = null; paste = null; draw(); if (tab === 'revenue' || tab === 'shopwallet' || tab === 'wallet') loadRev(false); if (!MGR && tab === 'orders' && !hist.length && !histDone && !histBusy) loadHist(true); return; }
+    if (g('[data-t]')) { tab = g('[data-t]').dataset.t; edit = null; mk = null; rp = null; paste = null; draw(); if (tab === 'revenue' || tab === 'shopwallet' || tab === 'wallet') loadRev(false); if (tab === 'orders' && !hist.length && !histDone && !histBusy) loadHist(true); return; }
     if (g('[data-revreload]')) { loadRev(true); return; }
     if (g('[data-histmore]')) { loadHist(false); return; }
     if (g('[data-histall]')) { (async () => { while (!histDone && !histErr) { const n = hist.length; await loadHist(false); if (hist.length === n) break; } })(); return; }
@@ -726,6 +725,4 @@ function build(root, me, MGR) {
     const d = e.target.closest('[data-sfdel]');
     if (d) { if (!confirm('Bỏ yêu cầu gọi ship này?')) return; try { await fb.patchShipCall(d.dataset.sfdel, { status:'cancelled' }); toast('Đã bỏ yêu cầu'); } catch (er) { toast(fb.errMsg(er)); } }
   });
-}
-export const panel = { key:'admin', title:'Quản trị', roles:['admin'], render:(root, me) => build(root, me, false) };
-export const managerPanel = { key:'manager', title:'Quản lý', roles:['manager'], render:(root, me) => build(root, me, true) };
+} };
