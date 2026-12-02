@@ -1,6 +1,6 @@
 /* Báo cáo doanh thu: chỉ đơn hoàn thành, không gồm phí giao hàng.
    Dùng updatedAt (thời điểm đơn hoàn thành), theo múi giờ trình duyệt. */
-import { money, esc, toDate } from './panel.js?v=20261125c';
+import { money, esc, toDate } from './panel.js?v=20261202a';
 const dateKey = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 /* Quán thực nhận = tiền món − giảm giá − phí ship quán hỗ trợ + phần giảm giá do Lâm Thao Ăn Gì chịu (platformOff: khách được giảm nhưng quán vẫn nhận đủ, Admin bù lại) */
 /* Đơn 29/11/2026 (giờ VN) Admin chịu giảm 10% nhưng chưa ghi platformOff: tự nhận ra đơn giảm đúng 10% tiền món và coi như Admin tài trợ (cộng vào ví quán). Đơn đã có platformOff thì giữ nguyên, không cộng đôi. */

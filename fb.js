@@ -300,7 +300,7 @@ export const removeShop = id => deleteDoc(doc(db, 'shops', id));
    Trước đây chỉ lấy 300 hồ sơ đầu (thứ tự theo mã ngẫu nhiên) nên chủ quán/shipper mới bị rớt khỏi danh sách. */
 export async function listStaff() {
   try {
-    const s = await getDocs(query(collection(db, 'users'), where('role', 'in', ['admin', 'seller', 'shipper'])));
+    const s = await getDocs(query(collection(db, 'users'), where('role', 'in', ['admin', 'manager', 'seller', 'shipper'])));
     return s.docs.map(d => ({ uid:d.id, ...d.data() }));
   } catch (e) {   // Firestore hết hạn mức → lấy bản sao nhân sự trong Google Sheet để Admin vẫn xem được
     const j = await sheetCall('adminList', { what:'staff' }, 30000);
