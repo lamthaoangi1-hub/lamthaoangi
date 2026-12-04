@@ -1,6 +1,6 @@
 /* Báo cáo doanh thu: chỉ đơn hoàn thành, không gồm phí giao hàng.
    Dùng updatedAt (thời điểm đơn hoàn thành), theo múi giờ trình duyệt. */
-import { money, esc, toDate } from './panel.js?v=20261202a';
+import { money, esc, toDate } from './panel.js?v=20261204a';
 const dateKey = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 /* Quán thực nhận = tiền món − giảm giá − phí ship quán hỗ trợ + phần giảm giá do Lâm Thao Ăn Gì chịu (platformOff: khách được giảm nhưng quán vẫn nhận đủ, Admin bù lại) */
 /* Đơn 29/11/2026 (giờ VN) Admin chịu giảm 10% nhưng chưa ghi platformOff: tự nhận ra đơn giảm đúng 10% tiền món và coi như Admin tài trợ (cộng vào ví quán). Đơn đã có platformOff thì giữ nguyên, không cộng đôi. */
@@ -48,6 +48,7 @@ export const shipState = c => {
   if (c.status === 'cancelled') return 'cancelled';
   if (c.status === 'done') return 'done';
   if (c.status === 'ordered') return c.orderStatus === 'done' ? 'done' : c.orderStatus === 'cancelled' ? 'cancelled' : 'shipping';
+  if (c.status === 'claimed') return 'shipping';   // shipper đã nhận, đang đi giao
   return 'pending';
 };
 export function shipReport(calls, period = 'month', shopId = 'all') {
@@ -59,7 +60,7 @@ export function shipReport(calls, period = 'month', shopId = 'all') {
     fee: rows.reduce((t, c) => t + (c.st === 'done' && c.orderId ? Number(c.shipFee || 0) : 0), 0) };
 }
 export const shipMetrics = r => `<div class="stat revenue-stats"><div class="card"><span class="metric-icon">🛵</span><span class="muted">Yêu cầu Gọi ship</span><b>${r.total.toLocaleString('vi-VN')}</b></div><div class="card"><span class="metric-icon">✅</span><span class="muted">Hoàn thành</span><b>${r.done.toLocaleString('vi-VN')}</b></div><div class="card"><span class="metric-icon">⏳</span><span class="muted">Đang xử lý</span><b>${(r.pending + r.shipping).toLocaleString('vi-VN')}</b></div><div class="card"><span class="metric-icon">❌</span><span class="muted">Đã hủy</span><b>${r.cancelled.toLocaleString('vi-VN')}</b></div><div class="card"><span class="metric-icon">💵</span><span class="muted">Phí ship đơn hoàn thành</span><b>${money(r.fee)}</b></div></div>`;
-export const shipNote = `<p class="revenue-note">Tính theo ngày quán gửi yêu cầu Gọi ship. <b>Hoàn thành</b> = Admin bấm Hoàn thành hoặc đơn giao shipper đã giao xong; <b>Đang xử lý</b> = chờ Admin xử lý hoặc shipper đang giao. Phí ship chỉ tính các đơn đã giao xong qua shipper (yêu cầu bấm Hoàn thành trực tiếp không có đơn nên không có phí trong hệ thống). Khoản này là phí giao hàng, không cộng vào doanh thu của quán.</p>`;
+export const shipNote = `<p class="revenue-note">Tính theo ngày quán gửi yêu cầu Gọi ship. <b>Hoàn thành</b> = shipper / Admin bấm Hoàn thành hoặc đơn giao shipper đã giao xong; <b>Đang xử lý</b> = chờ shipper nhận hoặc shipper đang giao. Phí ship chỉ tính các đơn đã giao xong qua shipper (yêu cầu bấm Hoàn thành trực tiếp không có đơn nên không có phí trong hệ thống). Khoản này là phí giao hàng, không cộng vào doanh thu của quán.</p>`;
 export const shipDailyView = r => {
   const m = new Map();
   r.rows.forEach(c => { const k = dateKey(c.date), v = m.get(k) || { n:0, done:0, fee:0 }; v.n++; if (c.st === 'done') { v.done++; if (c.orderId) v.fee += Number(c.shipFee || 0); } m.set(k, v); });

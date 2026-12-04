@@ -2,7 +2,7 @@
 import { initializeApp, deleteApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut }
   from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import { getFirestore, collection, doc, getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot, query, where, limit, orderBy, startAfter, documentId, getCountFromServer, serverTimestamp }
+import { getFirestore, collection, doc, getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot, query, where, limit, orderBy, startAfter, documentId, getCountFromServer, serverTimestamp, deleteField }
   from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import { firebaseConfig } from './firebase-config.js?v=20261023a';
 import { UPLOAD_URL } from './upload-config.js?v=20261023a';
@@ -251,6 +251,10 @@ export const patchShipCall = async (id, patch) => {
   await updateDoc(doc(db, 'shipCalls', id), { ...patch, updatedAt:Date.now() });
   sheetCall('syncShipCall', { callId:id });   // đổi trạng thái (đã tạo đơn / hoàn thành / hủy) → cập nhật Google Sheet
 };
+/* Shipper: yêu cầu Gọi ship của quán hiện thẳng cho mọi shipper (watchNewShipCalls = status new). Bấm Nhận → claimed (luật chỉ cho nhận khi còn 'new' nên chỉ 1 người nhận được), rồi tự xin vị trí khách */
+export const watchMyShipCalls = (uid, cb) => watch(query(collection(db, 'shipCalls'), where('shipperUid', '==', uid), where('status', '==', 'claimed')), cb);
+export const claimShipCall = (id, me) => patchShipCall(id, { status:'claimed', shipperUid:me.uid, shipperName:me.name || '', shipperPhone:me.phone || '', claimedAt:Date.now() });
+export const releaseShipCall = id => patchShipCall(id, { status:'new', shipperUid:deleteField(), shipperName:deleteField(), shipperPhone:deleteField(), claimedAt:deleteField() });
 /* Thống kê Gọi ship: toàn bộ yêu cầu từ Google Sheet (không tốn lượt đọc Firestore), kèm trạng thái + phí ship của đơn giao shipper tạo từ yêu cầu */
 export async function sheetShipCalls() {
   const j = await sheetCall('adminList', { what:'shipcalls' }, 60000);
@@ -263,12 +267,12 @@ export const saveShipCustomer = (phone, d) => setDoc(doc(db, 'shipCustomers', sh
 export async function getShipCustomer(phone) {
   const key = shipPhoneKey(phone); let err = null;
   try { const s = await getDoc(doc(db, 'shipCustomers', key)); if (s.exists()) return s.data(); } catch (e) { err = e; }
-  /* Dự phòng: chưa có bản lưu thì lấy vị trí từ đơn Giao hàng cũ cùng SĐT người nhận (đơn tạo trước khi có tính năng lưu), rồi lưu lại luôn */
+  /* Dự phòng: chưa có bản lưu thì lấy vị trí từ đơn Giao hàng cũ cùng SĐT người nhận (đơn tạo trước khi có tính năng lưu), rồi lưu lại luôn. Shipper không có quyền truy vấn đơn của người khác → bỏ qua dự phòng này (không coi là lỗi) */
   try {
     const q = await getDocs(query(collection(db, 'orders'), where('receiverPhone', '==', key), limit(10)));
     const o = q.docs.map(d => d.data()).filter(x => typeof x.lat === 'number' && typeof x.lng === 'number').sort((a, b) => ((b.createdAt && b.createdAt.seconds) || 0) - ((a.createdAt && a.createdAt.seconds) || 0))[0];
     if (o) { const sv = { lat:o.lat, lng:o.lng, link:`https://www.google.com/maps?q=${o.lat},${o.lng}`, lastShop:o.shopName || '' }; try { await saveShipCustomer(phone, sv); } catch (e) { /* chưa lưu được cũng không sao */ } return sv; }
-  } catch (e) { err = err || e; }
+  } catch (e) { if (e && e.code !== 'permission-denied') err = err || e; }
   if (err) throw err;
   return null;
 }

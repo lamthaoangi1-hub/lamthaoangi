@@ -1,13 +1,12 @@
-import { shipBook } from './shipbook.js?v=20261202a';
-import { navHtml, fb, track, $, $$, esc, money, fmtTime, sameDay, badge, payText, newestFirst, toast, beep, mapLink, dirLink } from './panel.js?v=20261202a';
+import { shipBook } from './shipbook.js?v=20261204a';
+import { navHtml, fb, track, $, $$, esc, money, fmtTime, sameDay, badge, payText, newestFirst, toast, beep, mapLink, dirLink } from './panel.js?v=20261204a';
 
 export const panel = { key:'shipper', title:'Shipper', roles:['shipper', 'admin'], render(root, me) {
   let tab = 'open', open = [], mine = [], err = '', pay = [], wf = null;
   try { wf = JSON.parse(localStorage.getItem('lt_shipBank') || 'null'); } catch (e) {}
   wf = { amt:'', bankName:'', bankAccount:'', bankHolder:'', ...(wf || {}) };
-  /* Đội trưởng: shipper được Admin tick "Đội trưởng" → có thêm tab Gọi ship (tạo đơn book ship) */
-  const isLeader = me.role === 'shipper' && me.leader === true;
-  const book = isLeader ? shipBook(root, me, () => draw(), () => tab === 'book') : null;
+  /* Gọi ship (book ship): yêu cầu của quán hiện thẳng ở tab Chờ nhận cho MỌI shipper; nhận xong tự liên hệ khách xin vị trí (xem shipbook.js). Admin xem trang này thì không nhận được. */
+  let book = null;
   const wallet = () => { const earned = mine.filter(o => o.status === 'done').reduce((a, o) => a + credit(o), 0), used = pay.filter(p => p.status !== 'rejected').reduce((a, p) => a + Number(p.amount || 0), 0); return { earned, used, bal:Math.max(0, earned - used) }; };
   const PST = { pending:['Chờ Admin chuyển', 'bankwait'], paid:['Đã chuyển khoản', 'bank'], rejected:['Bị từ chối (đã hoàn lại ví)', ''] };
   const walletBody = () => {
@@ -89,12 +88,13 @@ export const panel = { key:'shipper', title:'Shipper', roles:['shipper', 'admin'
     const active = mine.filter(o => o.status === 'delivering').sort(newestFirst);
     const hist = mine.filter(o => o.status === 'done').sort(newestFirst);
     const today = hist.filter(o => sameDay(o.updatedAt));
-    const body = tab === 'book' && book ? book.view() : tab === 'open' ? (open.length ? [...open].sort(newestFirst).map(o => card(o, 'open')).join('') : '<div class="empty">Chưa có đơn mới</div>')
-      : tab === 'mine' ? (active.length ? active.map(o => card(o)).join('') : '<div class="empty">Bạn chưa nhận đơn nào</div>')
+    const nOpen = open.length + (book ? book.openCount() : 0), nMine = active.length + (book ? book.mineCount() : 0);
+    const body = tab === 'open' ? (nOpen ? (book ? book.openView() : '') + [...open].sort(newestFirst).map(o => card(o, 'open')).join('') : '<div class="empty">Chưa có đơn mới</div>')
+      : tab === 'mine' ? (nMine ? (book ? book.mineView() : '') + active.map(o => card(o)).join('') : '<div class="empty">Bạn chưa nhận đơn nào</div>')
       : tab === 'wallet' ? walletBody()
       : `<div class="stat"><div class="card"><b>${today.length}</b><span class="muted">Đơn hôm nay</span></div><div class="card"><b>${money(today.reduce((a, o) => a + shipEarn(o), 0))}</b><span class="muted">Phí ship hôm nay</span></div><div class="card"><b>${hist.length}</b><span class="muted">Tổng đơn đã giao</span></div></div>` + (hist.length ? hist.slice(0, 60).map(o => card(o)).join('') : '<div class="empty">Chưa có lịch sử</div>');
-    root.innerHTML = `${navHtml([['open', 'open', 'Chờ nhận', open.length || ''], ['mine', 'mine', 'Đang giao', active.length || ''], ['hist', 'hist', 'Lịch sử']].concat(book ? [['book', 'ship', 'Gọi ship', book.count() || '']] : []).concat(canToggle ? [['wallet', 'wallet', 'Ví', wallet().bal ? Math.floor(wallet().bal / 1000) + 'K' : '']] : []), tab)}
-      <main>${presBar()}<div class="section-heading"><h2>${tab === 'book' ? 'Yêu cầu Gọi ship của quán' : tab === 'open' ? 'Đơn đang chờ shipper' : tab === 'mine' ? 'Đơn giao của tôi' : tab === 'wallet' ? 'Ví tài xế' : 'Thống kê giao hàng'}</h2><p>${tab === 'book' ? 'Liên hệ khách xin vị trí, dán link Google Maps rồi tạo đơn cho shipper' : tab === 'wallet' ? 'Tiền do Lâm Thao Ăn Gì chịu phí ship, rút về ngân hàng bất cứ lúc nào' : tab === 'hist' ? 'Phí giao hàng và lịch sử hoàn thành' : 'Theo dõi trạng thái đơn hàng nhanh chóng'}</p></div>${err ? `<div class="card" style="color:var(--red)">${esc(err)}</div>` : ''}${body}</main>`;
+    root.innerHTML = `${navHtml([['open', 'open', 'Chờ nhận', nOpen || ''], ['mine', 'mine', 'Đang giao', nMine || ''], ['hist', 'hist', 'Lịch sử']].concat(canToggle ? [['wallet', 'wallet', 'Ví', wallet().bal ? Math.floor(wallet().bal / 1000) + 'K' : '']] : []), tab)}
+      <main>${presBar()}<div class="section-heading"><h2>${tab === 'open' ? 'Đơn đang chờ shipper' : tab === 'mine' ? 'Đơn giao của tôi' : tab === 'wallet' ? 'Ví tài xế' : 'Thống kê giao hàng'}</h2><p>${tab === 'open' && book ? 'Gồm cả yêu cầu Gọi ship của quán — nhận đơn rồi tự liên hệ khách xin vị trí' : tab === 'wallet' ? 'Tiền do Lâm Thao Ăn Gì chịu phí ship, rút về ngân hàng bất cứ lúc nào' : tab === 'hist' ? 'Phí giao hàng và lịch sử hoàn thành' : 'Theo dõi trạng thái đơn hàng nhanh chóng'}</p></div>${err ? `<div class="card" style="color:var(--red)">${esc(err)}</div>` : ''}${body}</main>`;
   }
   /* Heartbeat: khi đang ONLINE và đang mở trang, ghi "lastSeen" mỗi 5 phút để Admin biết còn hoạt động (tiết kiệm lượt ghi Firestore) */
   const beat = force => { if (!online || !canToggle || document.visibilityState !== 'visible') return; if (!force && Date.now() - lastBeat < 120000) return; lastBeat = Date.now(); fb.setPresence(me.uid, { lastSeen:fb.ts() }).catch(() => {}); };
@@ -102,6 +102,7 @@ export const panel = { key:'shipper', title:'Shipper', roles:['shipper', 'admin'
   document.addEventListener('visibilitychange', onVis);
   track(() => { clearInterval(hb); document.removeEventListener('visibilitychange', onVis); });
   if (canToggle) { let firstP = true; track(fb.watchMyPresence(me.uid, p => { online = !!(p && p.online === true); if (firstP && online) beat(true); firstP = false; draw(); })); }
+  if (canToggle) book = shipBook(root, me, () => draw(), { distHtml, navBtn, callBtn, goMine: () => { tab = 'mine'; draw(); } });
   let first = true;
   track(fb.watchOpenOrders( (l, e) => { err = e ? fb.errMsg(e) : ''; if (!first && l.length > open.length) { refreshPos(); beep(); toast('Có đơn mới chờ giao!'); } open = l; first = false; draw(); }));
   if (canToggle) track(fb.watchMyPayouts(me.uid, l => { pay = l; draw(); }));

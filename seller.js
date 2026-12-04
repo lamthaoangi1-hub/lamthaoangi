@@ -1,7 +1,7 @@
-import { report, periodControl, metrics, note, dailyView, walletCredit, sponsorOf } from './revenue.js?v=20261130a';
+import { report, periodControl, metrics, note, dailyView, walletCredit, sponsorOf } from './revenue.js?v=20261204a';
 import { hoursFormHtml, readHours, isOpenNow, hoursText } from './hours.js?v=20261023a';
 import { shopLink, copyText } from './shoplink.js?v=20261103a';
-import { navHtml, fb, track, $, $$, esc, money, fmtTime, toDate, sameDay, badge, payBadge, payText, newestFirst, toast, beep, menuEditorHtml, bindMenuEditor, readMenu, getPos, mapLink, imgUpHtml, bindImgUpload } from './panel.js?v=20261202a';
+import { navHtml, fb, track, $, $$, esc, money, fmtTime, toDate, sameDay, badge, payBadge, payText, newestFirst, toast, beep, menuEditorHtml, bindMenuEditor, readMenu, getPos, mapLink, imgUpHtml, bindImgUpload } from './panel.js?v=20261204a';
 
 export const panel = { key:'seller', title:'Nhà bán hàng', roles:['seller', 'admin'], render(root, me) {
   if (!me.shopId) { root.innerHTML = `<main><div class="card"><h3>Chưa gắn cửa hàng</h3><p class="muted">Tài khoản này chưa được gán cửa hàng. Hãy nhờ Admin gán cửa hàng cho bạn (trang Admin → Người dùng).</p></div></main>`; return; }
@@ -70,21 +70,22 @@ export const panel = { key:'seller', title:'Nhà bán hàng', roles:['seller', '
       ${list.length ? list.map(consultCard).join('') : `<div class="empty">${cf === 'open' ? 'Chưa có yêu cầu nào cần xử lý' : 'Chưa có yêu cầu nào đã xử lý'}</div>`}`;
   }
   function revenueTab() { const r = report(orders, period); return `<div class="section-heading"><h2>Doanh thu cửa hàng</h2><p>Chi tiết hoạt động kinh doanh của ${esc(shop.name)}</p></div>${periodControl(period)}${metrics(r)}${note}${dailyView(r)}`; }
-  /* ===== Gọi ship: giao đơn ngoài app. Quán chỉ nhập SĐT khách, Admin xin định vị qua Zalo rồi tạo đơn cho shipper ===== */
+  /* ===== Gọi ship: giao đơn ngoài app. Quán nhập SĐT khách → yêu cầu hiện ngay cho các tài xế; tài xế nhận đơn sẽ tự liên hệ khách xin vị trí ===== */
   function shipTab() {
-    const maint = settings.maintenanceOn === true, noGps = shop.lat == null, stt = { new:['Chờ Admin liên hệ khách', 'warn'], ordered:['Đã giao cho shipper', 'ok'], done:['Đã hoàn thành', 'ok'], cancelled:['Đã hủy', ''] };
+    const maint = settings.maintenanceOn === true, noGps = shop.lat == null, stt = { new:['Đang chờ tài xế nhận', 'warn'], claimed:['Tài xế đã nhận', 'ok'], ordered:['Tài xế đang giao', 'ok'], done:['Đã hoàn thành', 'ok'], cancelled:['Đã hủy', ''] };
     const rows = shipCalls.map(c => { const t = stt[c.status] || ['', '']; return `<div class="qrow"><div><b>${esc(c.customerPhone)}</b> <span class="muted">· ${fmtTime(c.createdAtMs)}</span>
-      <div class="muted">${c.cod ? 'Thu hộ ' + money(c.cod) + (c.note ? ' · ' : '') : ''}${esc(c.note || '')}</div></div>
+      <div class="muted">${c.cod ? 'Thu hộ ' + money(c.cod) + (c.note ? ' · ' : '') : ''}${esc(c.note || '')}</div>
+      ${c.shipperName || c.shipperPhone ? `<div class="muted">Tài xế: <b>${esc(c.shipperName || '')}</b>${c.shipperPhone ? ` · <a href="tel:${esc(c.shipperPhone)}">${esc(c.shipperPhone)}</a>` : ''}</div>` : ''}</div>
       <div class="row"><span class="badge ${t[1]}">${t[0]}</span>${c.status === 'new' ? `<button class="btn sm r" data-cancelship="${esc(c.id)}">Hủy</button>` : ''}</div></div>`; }).join('') || '<div class="muted">Chưa có yêu cầu nào.</div>';
     return `<div class="card" id="sc-form"><h3>🛵 Gọi ship (đơn ngoài app)</h3>
-      <p class="muted" style="margin:4px 0 6px">Bạn chỉ cần nhập số điện thoại khách. Admin sẽ liên hệ khách xin định vị rồi gọi shipper tới lấy hàng. Khách đã từng giao thì hệ thống nhớ vị trí, không phải xin lại.</p>
+      <p class="muted" style="margin:4px 0 6px">Bạn chỉ cần nhập số điện thoại khách. Yêu cầu hiện ngay cho các tài xế; tài xế nhận đơn sẽ tự liên hệ khách xin vị trí rồi tới lấy hàng của bạn. Khi có tài xế nhận, bạn sẽ thấy tên và số điện thoại của tài xế ở danh sách bên dưới.</p>
       ${maint ? `<p style="background:#fff1f0;border:2px solid #e5484d;border-radius:10px;padding:10px;font-weight:600">🛠 ${esc(String(settings.maintenanceMsg || '').trim() || 'Hệ thống đang bảo trì, tạm thời chưa nhận yêu cầu Gọi ship. Vui lòng quay lại sau ít phút.')}</p>` : ''}
       ${noGps ? '<p style="color:var(--red);font-weight:600">Quán chưa lưu vị trí GPS. Vào tab Cửa hàng → bấm "Chia sẻ vị trí quán" trước khi gọi ship.</p>' : ''}
       <label class="f">Số điện thoại khách *<input type="tel" id="sc-phone" inputmode="tel" maxlength="15" value="${esc(sc.phone)}" placeholder="09xx xxx xxx"></label>
       <details style="margin-top:8px"${sc.cod || sc.note ? ' open' : ''}><summary class="muted" style="cursor:pointer">Thêm tiền thu hộ / ghi chú (không bắt buộc)</summary>
       <div class="grid"><label class="f">Tiền thu hộ khách (đ)<input type="number" id="sc-cod" inputmode="numeric" min="0" value="${esc(sc.cod)}" placeholder="0"></label>
       <label class="f">Ghi chú cho shipper<input type="text" id="sc-note" maxlength="300" value="${esc(sc.note)}" placeholder="VD: 2 phần cơm"></label></div></details>
-      <button class="btn" data-sendship ${noGps || scBusy || maint ? 'disabled' : ''} style="margin-top:10px">${maint ? '🛠 Đang bảo trì – chưa nhận Gọi ship' : scBusy ? 'Đang gửi…' : 'Gửi yêu cầu cho Admin'}</button></div>
+      <button class="btn" data-sendship ${noGps || scBusy || maint ? 'disabled' : ''} style="margin-top:10px">${maint ? '🛠 Đang bảo trì – chưa nhận Gọi ship' : scBusy ? 'Đang gửi…' : 'Gọi tài xế'}</button></div>
       <div class="card"><h3>Yêu cầu gần đây</h3>${rows}</div>`;
   }
   function menuTab() {
@@ -173,7 +174,7 @@ export const panel = { key:'seller', title:'Nhà bán hàng', roles:['seller', '
       try {
         const d = { shopId:me.shopId, shopName:shop.name || '', shopPhone:shop.phone || '', shopAddress:shop.address || '', shopLat:shop.lat, shopLng:shop.lng, customerPhone:phone, cod, note:sc.note.trim().slice(0, 300) };
         const id = await fb.createShipCall(d); fb.notifyShipCall(id);
-        sc = { phone:'', cod:'', note:'' }; toast('Đã gửi cho Admin, Admin sẽ liên hệ khách');
+        sc = { phone:'', cod:'', note:'' }; toast('Đã gửi cho các tài xế, có người nhận sẽ báo ở đây');
       } catch (er) { toast(fb.errMsg(er)); }
       scBusy = false; draw(); return;
     }
