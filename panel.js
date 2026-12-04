@@ -1,5 +1,5 @@
 /* Khung dùng chung cho 3 trang quản lý: đăng nhập, kiểm tra quyền, tiện ích hiển thị */
-import * as fb from './fb.js?v=20261204b';
+import * as fb from './fb.js?v=20261204c';
 export { fb };
 import { pool, callApi, groupByCat } from './bulk-photo.js?v=20261125d';
 import { parseMenuText, parseMenuSheets, readSheets, downloadMenuTemplate } from './bulk.js?v=20261023a';

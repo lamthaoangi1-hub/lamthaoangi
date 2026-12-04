@@ -1,7 +1,7 @@
 /* Gọi ship (book ship) cho MỌI shipper — hiển thị giống đơn đặt đồ ăn.
-   Quán gửi yêu cầu → hiện ở tab "Chờ nhận" của tất cả shipper (ẨN SĐT khách) → bấm "Nhận đơn này" (ai bấm trước được)
-   → sang tab "Đang giao" → lấy hàng tại quán (liên hệ quán để biết khách) → bấm "Đã giao xong". */
-import { fb, track, esc, money, fmtTime, toast, beep } from './panel.js?v=20261204b';
+   Quán gửi yêu cầu → hiện ở tab "Chờ nhận" của tất cả shipper (SĐT khách bị ẩn dạng 09847xxxx) → bấm "Nhận đơn này" (ai bấm trước được)
+   → sang tab "Đang giao" (hiện đủ SĐT khách) → lấy hàng tại quán (liên hệ quán để biết khách) → bấm "Đã giao xong". */
+import { fb, track, esc, money, fmtTime, toast, beep } from './panel.js?v=20261204c';
 
 /* h = { distHtml(o), navBtn(lat, lng, addr, label), callBtn(phone), goMine() } do shipper.js truyền vào để dùng chung giao diện thẻ đơn */
 export function shipBook(root, me, redraw, h) {
@@ -19,7 +19,8 @@ export function shipBook(root, me, redraw, h) {
     if (idle()) redraw();
   }));
   const noteHtml = c => `${c.cod ? `<div class="oc-note">Thu hộ từ khách: <b>${money(c.cod)}</b></div>` : ''}${c.note ? `<div class="oc-note">Ghi chú: ${esc(c.note)}</div>` : ''}`;
-  /* Một thẻ dùng chung cho cả "chờ nhận" và "đang giao"; không hiện SĐT khách */
+  const mask = p => { const d = String(p || '').replace(/\D/g, ''); return d.length > 5 ? d.slice(0, 5) + 'x'.repeat(d.length - 5) : 'xxxx'; };   // chưa nhận đơn: 09847xxxxx
+  /* Một thẻ dùng chung cho cả "chờ nhận" (SĐT khách bị ẩn) và "đang giao" (hiện đủ SĐT) */
   const card = (c, kind) => `<article class="oc">
       <header class="oc-head"><div><span class="oc-code">🛵 Gọi ship</span><div class="oc-time">${esc(fmtTime(kind === 'open' ? c.createdAtMs : (c.claimedAt || c.createdAtMs)))}</div></div><span class="badge">${kind === 'open' ? 'Chờ nhận' : 'Đang giao'}</span></header>
       <div class="oc-route">
@@ -29,8 +30,9 @@ export function shipBook(root, me, redraw, h) {
           ${kind === 'open' ? `<div style="margin-top:6px">${h.distHtml(c)}</div>` : ''}
           <div class="oc-acts">${h.navBtn(c.shopLat, c.shopLng, c.shopAddress, 'Chỉ đường tới quán')}${h.callBtn(c.shopPhone)}</div></div></div>
         <div class="oc-stop to"><i class="oc-dot"></i><div>
-          <div class="oc-lbl">Giao tới</div><div class="oc-name">Khách của quán</div>
-          <div class="oc-addr none">Liên hệ quán để nhận hàng và biết nơi giao</div>${noteHtml(c)}</div></div>
+          <div class="oc-lbl">Giao tới</div><div class="oc-name">Khách ${kind === 'open' ? mask(c.customerPhone) : esc(c.customerPhone)}</div>
+          <div class="oc-addr none">${kind === 'open' ? 'Nhận đơn để xem đủ số điện thoại khách' : 'Gọi khách / liên hệ quán để biết nơi giao'}</div>${noteHtml(c)}
+          ${kind === 'open' ? '' : `<div class="oc-acts">${h.callBtn(c.customerPhone)}<a class="oc-act" href="https://zalo.me/${String(c.customerPhone || '').replace(/\D/g, '').replace(/^0/, '84')}" target="_blank" rel="noopener">💬 Zalo khách</a></div>`}</div></div>
       </div>
       <div class="oc-foot">${kind === 'open' ? `<button class="oc-go" data-sfclaim="${esc(c.id)}" ${busy[c.id] ? 'disabled' : ''}>${busy[c.id] ? 'Đang nhận…' : 'Nhận đơn này'}</button>` : `<button class="oc-go done" data-sfdone="${esc(c.id)}" ${busy[c.id] ? 'disabled' : ''}>Đã giao xong</button>`}</div>
     </article>`;

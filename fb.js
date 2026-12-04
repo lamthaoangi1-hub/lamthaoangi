@@ -253,6 +253,7 @@ export const patchShipCall = async (id, patch) => {
 };
 /* Shipper: yêu cầu Gọi ship của quán hiện thẳng cho mọi shipper (watchNewShipCalls = status new). Bấm Nhận → claimed (luật chỉ cho nhận khi còn 'new' nên chỉ 1 người nhận được), rồi tự xin vị trí khách */
 export const watchMyShipCalls = (uid, cb) => watch(query(collection(db, 'shipCalls'), where('shipperUid', '==', uid), where('status', '==', 'claimed')), cb);
+export const watchClaimedShipCalls = cb => watch(query(collection(db, 'shipCalls'), where('status', '==', 'claimed')), cb);   // Admin: yêu cầu đã có tài xế nhận, đang giao
 export const claimShipCall = (id, me) => patchShipCall(id, { status:'claimed', shipperUid:me.uid, shipperName:me.name || '', shipperPhone:me.phone || '', claimedAt:Date.now() });
 export const releaseShipCall = id => patchShipCall(id, { status:'new', shipperUid:deleteField(), shipperName:deleteField(), shipperPhone:deleteField(), claimedAt:deleteField() });
 /* Thống kê Gọi ship: toàn bộ yêu cầu từ Google Sheet (không tốn lượt đọc Firestore), kèm trạng thái + phí ship của đơn giao shipper tạo từ yêu cầu */

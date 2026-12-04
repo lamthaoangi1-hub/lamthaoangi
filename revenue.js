@@ -1,6 +1,6 @@
 /* Báo cáo doanh thu: chỉ đơn hoàn thành, không gồm phí giao hàng.
    Dùng updatedAt (thời điểm đơn hoàn thành), theo múi giờ trình duyệt. */
-import { money, esc, toDate } from './panel.js?v=20261204b';
+import { money, esc, toDate } from './panel.js?v=20261204c';
 const dateKey = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 /* Quán thực nhận = tiền món − giảm giá − phí ship quán hỗ trợ + phần giảm giá do Lâm Thao Ăn Gì chịu (platformOff: khách được giảm nhưng quán vẫn nhận đủ, Admin bù lại) */
 /* Đơn 29/11/2026 (giờ VN) Admin chịu giảm 10% nhưng chưa ghi platformOff: tự nhận ra đơn giảm đúng 10% tiền món và coi như Admin tài trợ (cộng vào ví quán). Đơn đã có platformOff thì giữ nguyên, không cộng đôi. */
@@ -66,3 +66,7 @@ export const shipDailyView = r => {
   r.rows.forEach(c => { const k = dateKey(c.date), v = m.get(k) || { n:0, done:0, fee:0 }; v.n++; if (c.st === 'done') { v.done++; if (c.orderId) v.fee += Number(c.shipFee || 0); } m.set(k, v); });
   return `<div class="card"><h3>Gọi ship theo ngày</h3><div class="table-scroll"><table><thead><tr><th>Ngày</th><th>Yêu cầu</th><th>Hoàn thành</th><th>Phí ship</th></tr></thead><tbody>${[...m].sort((a,b) => b[0].localeCompare(a[0])).slice(0,90).map(([k,v]) => `<tr><td>${esc(k.split('-').reverse().join('/'))}</td><td>${v.n}</td><td>${v.done}</td><td><b>${money(v.fee)}</b></td></tr>`).join('') || '<tr><td colspan="4">Chưa có yêu cầu Gọi ship trong kỳ</td></tr>'}</tbody></table></div></div>`;
 };
+
+/* Chi tiết từng yêu cầu Gọi ship (mới nhất trước): quán, khách, tài xế nhận, trạng thái */
+const ST_TXT = { pending:'Chờ tài xế nhận', shipping:'Tài xế đang giao', done:'Đã hoàn thành', cancelled:'Đã hủy' };
+export const shipListView = r => `<div class="card"><h3>Chi tiết yêu cầu Gọi ship</h3><div class="table-scroll"><table><thead><tr><th>Thời gian</th><th>Quán</th><th>SĐT khách</th><th>Tài xế</th><th>Trạng thái</th></tr></thead><tbody>${[...r.rows].sort((a, b) => b.date - a.date).slice(0, 100).map(c => `<tr><td>${esc(c.date.toLocaleString('vi-VN'))}</td><td>${esc(c.shopName || '')}</td><td>${esc(c.customerPhone || '')}</td><td>${esc(c.shipperName || '')}${c.shipperPhone ? '<br><span class="muted">' + esc(c.shipperPhone) + '</span>' : ''}</td><td>${ST_TXT[c.st] || ''}</td></tr>`).join('') || '<tr><td colspan="5">Chưa có yêu cầu Gọi ship trong kỳ</td></tr>'}</tbody></table></div></div>`;

@@ -1,6 +1,6 @@
-import { report, periodControl, metrics, note, dailyView, walletCredit, shipReport, shipMetrics, shipNote, shipDailyView } from './revenue.js?v=20261204b';
+import { report, periodControl, metrics, note, dailyView, walletCredit, shipReport, shipMetrics, shipNote, shipDailyView, shipListView } from './revenue.js?v=20261204c';
 import { shopLink, copyText } from './shoplink.js?v=20261103d';
-import { fb, track, $, $$, esc, money, fmtTime, toDate, badge, payBadge, payText, STATUS, newestFirst, toast, menuEditorHtml, bindMenuEditor, readMenu, mapLink, imgUpHtml, bindImgUpload } from './panel.js?v=20261204b';
+import { fb, track, $, $$, esc, money, fmtTime, toDate, badge, payBadge, payText, STATUS, newestFirst, toast, menuEditorHtml, bindMenuEditor, readMenu, mapLink, imgUpHtml, bindImgUpload } from './panel.js?v=20261204c';
 import { parseWorkbook, parseShopsText } from './import-sheet.js?v=20261023a';
 import { readSheets, downloadShopTemplate } from './bulk.js?v=20261023a';
 import { isOpenNow, hoursText, hoursFormHtml, readHours, hoursFields, toMin } from './hours.js?v=20261023a';
@@ -16,7 +16,7 @@ export const panel = { key:'admin', title:'Quản trị', roles:['admin'], rende
 
   /* ===== Shipper ONLINE (presence/{uid}, shipper tự bật/tắt; realtime) ===== */
   let presence = [];
-  let shipCalls = [], sf = null, savedLoc = {};   // Gọi ship: yêu cầu của quán (status new) + form tạo đơn đang mở
+  let shipCalls = [], claimedCalls = [], sf = null, savedLoc = {};   // Gọi ship: yêu cầu của quán (status new) + form tạo đơn đang mở
   const PRES_MAX = 12 * 3600 * 1000;   // bật online mà 12 giờ không hoạt động thì coi như đã offline (khớp với Apps Script)
   const presT = p => toDate(p.lastSeen)?.getTime() ?? Date.now();
   const presOn = p => p.online === true && Date.now() - presT(p) < PRES_MAX;
@@ -42,7 +42,7 @@ export const panel = { key:'admin', title:'Quản trị', roles:['admin'], rende
     const s = shipReport(revCalls, period, revShop), by = new Map();
     s.rows.forEach(c => { const v = by.get(c.shopId) || { id:c.shopId, name:(shops.find(x => x.id === c.shopId) || {}).name || c.shopName || '(quán đã xóa)', n:0, done:0, run:0, off:0, fee:0 }; v.n++; if (c.st === 'done') { v.done++; if (c.orderId) v.fee += Number(c.shipFee || 0); } else if (c.st === 'cancelled') v.off++; else v.run++; by.set(c.shopId, v); });
     const rows = [...by.values()].sort((a, b) => b.n - a.n);
-    return head + syncB + shipMetrics(s) + shipNote + (revShop === 'all' ? `<div class="card"><h3>Gọi ship theo quán</h3><div class="table-scroll"><table><thead><tr><th>Cửa hàng</th><th>Yêu cầu</th><th>Hoàn thành</th><th>Đang xử lý</th><th>Đã hủy</th><th>Phí ship</th><th></th></tr></thead><tbody>${rows.map(v => `<tr><td><strong>${esc(v.name)}</strong></td><td>${v.n}</td><td>${v.done}</td><td>${v.run}</td><td>${v.off}</td><td><strong>${money(v.fee)}</strong></td><td><button class="btn sm o" data-revshop="${esc(v.id)}">Chi tiết</button></td></tr>`).join('') || '<tr><td colspan="7">Chưa có yêu cầu Gọi ship trong kỳ</td></tr>'}</tbody></table></div></div>` : '') + shipDailyView(s);
+    return head + syncB + shipMetrics(s) + shipNote + (revShop === 'all' ? `<div class="card"><h3>Gọi ship theo quán</h3><div class="table-scroll"><table><thead><tr><th>Cửa hàng</th><th>Yêu cầu</th><th>Hoàn thành</th><th>Đang xử lý</th><th>Đã hủy</th><th>Phí ship</th><th></th></tr></thead><tbody>${rows.map(v => `<tr><td><strong>${esc(v.name)}</strong></td><td>${v.n}</td><td>${v.done}</td><td>${v.run}</td><td>${v.off}</td><td><strong>${money(v.fee)}</strong></td><td><button class="btn sm o" data-revshop="${esc(v.id)}">Chi tiết</button></td></tr>`).join('') || '<tr><td colspan="7">Chưa có yêu cầu Gọi ship trong kỳ</td></tr>'}</tbody></table></div></div>` : '') + shipDailyView(s) + shipListView(s);
   };
   const revenueView = () => {
     const src = revRows || [];   // đơn hoàn thành lấy từ Google Sheet (không đọc Firestore)
@@ -392,6 +392,7 @@ export const panel = { key:'admin', title:'Quản trị', roles:['admin'], rende
   track(fb.watchPresence((l, e) => { presence = l; if (tab === 'online') draw(); else { const b = $('#pres-n'); const n = l.filter(presOn).length; if (b) { b.textContent = n; b.style.display = n ? '' : 'none'; } } }));
   const presClock = setInterval(() => { if (tab === 'online') draw(); }, 60000);   // làm mới nhãn "x phút trước"
   track(() => clearInterval(presClock));
+  track(fb.watchClaimedShipCalls((l, e) => { claimedCalls = e ? [] : l; if (tab === 'shipcalls') draw(); }));
   track(fb.watchNewShipCalls((l, e) => { shipCalls = l.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0)); shipCalls.forEach(c => { const k = fb.shipPhoneKey(c.customerPhone); if (k in savedLoc) return; savedLoc[k] = null; fb.getShipCustomer(c.customerPhone).then(d => { if (!d) return; savedLoc[k] = d; if (sf && sf.id === c.id && !sf.link.trim()) { sfInit(c); draw(); return; } if (tab === 'shipcalls' && !document.activeElement?.closest?.('input,textarea,select')) draw(); }).catch(e => { console.warn('Không đọc được vị trí khách đã lưu', e); delete savedLoc[k]; }); }); if (sf && !shipCalls.some(c => c.id === sf.id)) sf = null; if (!document.activeElement?.closest?.('input,textarea,select')) draw(); }));
   track(fb.watchPromos(l => { promos = l; if (tab === 'promos') draw(); }));
   track(fb.watchPayouts(l => { allPayouts = l; draw(); }));
@@ -657,7 +658,8 @@ export const panel = { key:'admin', title:'Quản trị', roles:['admin'], rende
     const rows = shipCalls.map(c => `<div class="card"${sf && sf.id === c.id ? ' style="border-color:var(--g)"' : ''}><div class="row sb"><b>${esc(c.shopName)}</b><span class="muted">${fmtTime(c.createdAtMs)}</span></div>
       <div>Khách: <b>${esc(c.customerPhone)}</b>${c.cod ? ' · Thu hộ <b>' + money(c.cod) + '</b>' : ''}</div>${shipSavedHtml(c)}${c.note ? `<div class="muted">${esc(c.note)}</div>` : ''}
       <div class="row" style="margin-top:10px;flex-wrap:wrap;gap:6px"><a class="btn sm o" href="https://zalo.me/${zaloPhone(c.customerPhone)}" target="_blank" rel="noopener">${savedLoc[fb.shipPhoneKey(c.customerPhone)] ? '💬 Xin lại vị trí' : '💬 Xin vị trí qua Zalo'}</a><a class="btn sm o" href="${mapLink(c.shopLat, c.shopLng)}" target="_blank" rel="noopener">📍 Vị trí quán</a>${savedLoc[fb.shipPhoneKey(c.customerPhone)] ? `<button class="btn sm" data-sfquick="${esc(c.id)}">🚀 Gửi đơn ngay</button><button class="btn sm o" data-sfopen="${esc(c.id)}">Sửa</button>` : `<button class="btn sm" data-sfopen="${esc(c.id)}">Tạo đơn (đã có link)</button>`}<button class="btn sm" style="background:#2b8a3e" data-sfdone="${esc(c.id)}" title="Đã xử lý xong yêu cầu này, không cần link vị trí khách">✅ Hoàn thành</button><button class="btn sm r" data-sfdel="${esc(c.id)}">Bỏ</button></div></div>`).join('') || '<div class="empty">Chưa có yêu cầu gọi ship nào.</div>';
-    return `<div class="row sb" style="margin-bottom:10px"><b>${shipCalls.length} yêu cầu chờ xử lý</b></div>${rows}${sf ? shipForm() : ''}`;
+    const taken = claimedCalls.length ? `<div class="row sb" style="margin:18px 0 10px"><b>${claimedCalls.length} yêu cầu tài xế đã nhận, đang giao</b></div>` + [...claimedCalls].sort((a, b) => (b.claimedAt || 0) - (a.claimedAt || 0)).map(c => `<div class="card"><div class="row sb"><b>${esc(c.shopName)}</b><span class="muted">${fmtTime(c.createdAtMs)}</span></div><div>Khách: <b>${esc(c.customerPhone)}</b>${c.cod ? ' · Thu hộ <b>' + money(c.cod) + '</b>' : ''}</div><div>🛵 Tài xế: <b>${esc(c.shipperName || '')}</b>${c.shipperPhone ? ' · <a href="tel:' + esc(c.shipperPhone) + '">' + esc(c.shipperPhone) + '</a>' : ''}<span class="muted"> · nhận ${fmtTime(c.claimedAt)}</span></div>${c.note ? `<div class="muted">${esc(c.note)}</div>` : ''}<div class="row" style="margin-top:8px"><button class="btn sm" style="background:#2b8a3e" data-sfdone="${esc(c.id)}">✅ Hoàn thành</button></div></div>`).join('') : '';
+    return `<div class="row sb" style="margin-bottom:10px"><b>${shipCalls.length} yêu cầu chưa ai nhận</b></div>${rows}${sf ? shipForm() : ''}${taken}`;
   }
   const sfInit = c => {
     sf = { id:c.id, link:'', pt:null, phone:c.customerPhone || '', cod:String(c.cod || ''), fee:'', payer:'sender', note:'', feeTouched:false, busy:false };
