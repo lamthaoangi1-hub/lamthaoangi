@@ -1,5 +1,5 @@
-import { shipBook } from './shipbook.js?v=20261204a';
-import { navHtml, fb, track, $, $$, esc, money, fmtTime, sameDay, badge, payText, newestFirst, toast, beep, mapLink, dirLink } from './panel.js?v=20261204a';
+import { shipBook } from './shipbook.js?v=20261204b';
+import { navHtml, fb, track, $, $$, esc, money, fmtTime, sameDay, badge, payText, newestFirst, toast, beep, mapLink, dirLink } from './panel.js?v=20261204b';
 
 export const panel = { key:'shipper', title:'Shipper', roles:['shipper', 'admin'], render(root, me) {
   let tab = 'open', open = [], mine = [], err = '', pay = [], wf = null;

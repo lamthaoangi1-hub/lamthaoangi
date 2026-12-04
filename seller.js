@@ -1,7 +1,7 @@
-import { report, periodControl, metrics, note, dailyView, walletCredit, sponsorOf } from './revenue.js?v=20261204a';
+import { report, periodControl, metrics, note, dailyView, walletCredit, sponsorOf } from './revenue.js?v=20261204b';
 import { hoursFormHtml, readHours, isOpenNow, hoursText } from './hours.js?v=20261023a';
 import { shopLink, copyText } from './shoplink.js?v=20261103a';
-import { navHtml, fb, track, $, $$, esc, money, fmtTime, toDate, sameDay, badge, payBadge, payText, newestFirst, toast, beep, menuEditorHtml, bindMenuEditor, readMenu, getPos, mapLink, imgUpHtml, bindImgUpload } from './panel.js?v=20261204a';
+import { navHtml, fb, track, $, $$, esc, money, fmtTime, toDate, sameDay, badge, payBadge, payText, newestFirst, toast, beep, menuEditorHtml, bindMenuEditor, readMenu, getPos, mapLink, imgUpHtml, bindImgUpload } from './panel.js?v=20261204b';
 
 export const panel = { key:'seller', title:'Nhà bán hàng', roles:['seller', 'admin'], render(root, me) {
   if (!me.shopId) { root.innerHTML = `<main><div class="card"><h3>Chưa gắn cửa hàng</h3><p class="muted">Tài khoản này chưa được gán cửa hàng. Hãy nhờ Admin gán cửa hàng cho bạn (trang Admin → Người dùng).</p></div></main>`; return; }
@@ -78,7 +78,7 @@ export const panel = { key:'seller', title:'Nhà bán hàng', roles:['seller', '
       ${c.shipperName || c.shipperPhone ? `<div class="muted">Tài xế: <b>${esc(c.shipperName || '')}</b>${c.shipperPhone ? ` · <a href="tel:${esc(c.shipperPhone)}">${esc(c.shipperPhone)}</a>` : ''}</div>` : ''}</div>
       <div class="row"><span class="badge ${t[1]}">${t[0]}</span>${c.status === 'new' ? `<button class="btn sm r" data-cancelship="${esc(c.id)}">Hủy</button>` : ''}</div></div>`; }).join('') || '<div class="muted">Chưa có yêu cầu nào.</div>';
     return `<div class="card" id="sc-form"><h3>🛵 Gọi ship (đơn ngoài app)</h3>
-      <p class="muted" style="margin:4px 0 6px">Bạn chỉ cần nhập số điện thoại khách. Yêu cầu hiện ngay cho các tài xế; tài xế nhận đơn sẽ tự liên hệ khách xin vị trí rồi tới lấy hàng của bạn. Khi có tài xế nhận, bạn sẽ thấy tên và số điện thoại của tài xế ở danh sách bên dưới.</p>
+      <p class="muted" style="margin:4px 0 6px">Bạn chỉ cần nhập số điện thoại khách. Yêu cầu hiện ngay cho các tài xế (tài xế không thấy SĐT khách); tài xế nhận đơn sẽ tới quán lấy hàng, bạn hãy đưa hàng và chỉ nơi giao cho tài xế. Khi có tài xế nhận, bạn sẽ thấy tên và số điện thoại của tài xế ở danh sách bên dưới.</p>
       ${maint ? `<p style="background:#fff1f0;border:2px solid #e5484d;border-radius:10px;padding:10px;font-weight:600">🛠 ${esc(String(settings.maintenanceMsg || '').trim() || 'Hệ thống đang bảo trì, tạm thời chưa nhận yêu cầu Gọi ship. Vui lòng quay lại sau ít phút.')}</p>` : ''}
       ${noGps ? '<p style="color:var(--red);font-weight:600">Quán chưa lưu vị trí GPS. Vào tab Cửa hàng → bấm "Chia sẻ vị trí quán" trước khi gọi ship.</p>' : ''}
       <label class="f">Số điện thoại khách *<input type="tel" id="sc-phone" inputmode="tel" maxlength="15" value="${esc(sc.phone)}" placeholder="09xx xxx xxx"></label>
