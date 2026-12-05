@@ -127,7 +127,7 @@
   let LIVE = false, FB = null, BANK = null, PROMOS = [], CONTACT = { hotline:'0900 000 000', email:'lamthaoangi1@gmail.com', zalo:'' };
   const GHOST = {};
   let shopsLoaded = false;
-  const CART = { shop:null, q:{}, promo:'', shipPromo:'', note:'', address:null, loc:null, pay:'cash' };
+  const CART = { shop:null, q:{}, promo:'', shipPromo:'', note:'', address:null, loc:null, manual:false, pay:'cash' };   // manual = khách không chia sẻ được vị trí (chặn quyền / mở trong Facebook, Zalo…) → đặt đơn thủ công, shipper liên hệ xin vị trí sau
   /* Giảm giá do Admin tài trợ cho một số quán (Admin → Cửa hàng → Sửa quán → Tài trợ giảm giá %). Khách thấy giảm, quán vẫn nhận đủ tiền, phần giảm được cộng vào VÍ nhà bán hàng. */
   const platPctOf = s => { const p = Number(s && s._d ? s._d.sponsorPct : s && s.sponsorPct); return p > 0 && p <= 50 ? p : 0; };   // Admin tài trợ % cho TỪNG quán (shops/{id}.sponsorPct)
   /* Chế độ bảo trì (Admin bật ở Liên hệ → settings/app: maintenanceOn, maintenanceMsg). Khách vẫn xem được web nhưng thấy thông báo và không đặt được đơn. */
@@ -638,7 +638,7 @@
     const s = shopBy(o.shop);
     openSheet(`<h3>Chi tiết đơn #${o.code}</h3><div class="sub">${s.name} • ${o.when}</div>
       <div style="margin-top:12px">${o.items.map(i => `<div class="row-kv"><span>${i}</span></div>`).join('')}
-      <div class="row-kv"><span>Phí giao hàng</span><b>${money((o.shipFee ?? 15000) - ((o.raw && o.raw.nightFee) || 0) - ((o.raw && o.raw.weatherFee) || 0))}</b></div>
+      <div class="row-kv"><span>Phí giao hàng</span><b>${o.raw && o.raw.manualLoc ? 'Shipper báo sau' : money((o.shipFee ?? 15000) - ((o.raw && o.raw.nightFee) || 0) - ((o.raw && o.raw.weatherFee) || 0))}</b></div>
       ${o.raw && o.raw.nightFee ? `<div class="row-kv"><span>Phụ phí ship đêm</span><b>${money(o.raw.nightFee)}</b></div>` : ''}
       ${o.raw && o.raw.weatherFee ? `<div class="row-kv"><span>Phụ phí thời tiết xấu</span><b>${money(o.raw.weatherFee)}</b></div>` : ''}
       <div class="row-kv"><span>Tổng thanh toán</span><b style="color:var(--green-d)">${money(o.total)}</b></div>
@@ -1101,7 +1101,7 @@
       const ship = isShipPromo(p), sel = String(ship ? CART.shipPromo : CART.promo).toUpperCase() === String(p.code).toUpperCase();
       const short = c.sub < (p.min || 0) ? (p.min || 0) - c.sub : 0;
       const why = short ? `Mua thêm ${money(short)} để dùng` : '';
-      const note = why || (ship && need ? 'Chia sẻ vị trí để tính phí ship' : (p.min ? `Đơn từ ${money(p.min)}` : 'Không yêu cầu đơn tối thiểu'));
+      const note = why || (ship && need ? (CART.manual ? 'Cần vị trí để tính phí ship' : 'Chia sẻ vị trí để tính phí ship') : (p.min ? `Đơn từ ${money(p.min)}` : 'Không yêu cầu đơn tối thiểu'));
       const head = promoLabel(p);
       return `<button type="button" class="vc ${sel ? 'on' : ''} ${short ? 'off' : ''} ${ship ? 'ship' : ''}" data-vpick="${esc(p.code)}" data-vship="${ship ? 1 : 0}" data-why="${esc(why)}" ${short ? 'disabled' : ''}>
         <span class="vc-ic">${ship ? '🚚' : '🎟️'}</span>
@@ -1134,11 +1134,18 @@
 
       <section class="co-card"><div class="co-title">Voucher <span>${PROMOS.length ? 'Chọn để áp dụng' : ''}</span></div>${voucherPicker(c)}</section>
 
-      <section class="co-card co-loc ${CART.loc ? 'ok' : 'need'}">
-        <div class="co-loc-ic">${CART.loc ? '✓' : '📍'}</div>
-        <div class="co-loc-tx"><b>${CART.loc ? 'Đã chia sẻ vị trí giao hàng' : 'Cần chia sẻ vị trí giao hàng'}</b><span>${CART.loc ? 'Shipper sẽ thấy đúng vị trí của bạn trên bản đồ.' : 'Bắt buộc để gửi đơn. Bấm 1 lần để lưu.'}</span></div>
-        ${CART.loc ? '' : '<button type="button" class="co-loc-btn" data-shareloc>Chia sẻ vị trí</button>'}
-      </section>
+      ${CART.loc ? `<section class="co-card co-loc ok">
+        <div class="co-loc-ic">✓</div>
+        <div class="co-loc-tx"><b>Đã chia sẻ vị trí giao hàng</b><span>Shipper sẽ thấy đúng vị trí của bạn trên bản đồ.</span></div>
+      </section>` : CART.manual ? `<section class="co-card co-loc manual">
+        <div class="co-loc-ic">📞</div>
+        <div class="co-loc-tx"><b>Đặt đơn thủ công</b><span>Không lấy được vị trí của bạn. Vẫn đặt bình thường: shipper sẽ gọi/nhắn xin vị trí và báo phí ship trước khi giao. Hãy để ý điện thoại <b>${esc(S.user.phone || '')}</b> nhé.</span></div>
+        <button type="button" class="co-loc-btn alt" data-shareloc>Thử lại</button>
+      </section>` : `<section class="co-card co-loc need">
+        <div class="co-loc-ic">📍</div>
+        <div class="co-loc-tx"><b>Chia sẻ vị trí giao hàng</b><span>Để tính phí ship tự động. Bấm 1 lần để lưu.</span><a class="co-loc-skip" data-manualloc>Không chia sẻ được? Đặt đơn thủ công</a></div>
+        <button type="button" class="co-loc-btn" data-shareloc>Chia sẻ vị trí</button>
+      </section>`}
 
       <section class="co-card co-sum">
         <div class="co-row"><span>Tạm tính</span><b>${money(c.sub)}</b></div>
@@ -1146,7 +1153,7 @@
         ${c.promoOff ? `<div class="co-row off"><span>Mã ${esc(c.promo.code)}</span><b>-${money(c.promoOff)}</b></div>` : ''}
         ${c.shipVoucherOff ? `<div class="co-row off"><span>🚚 Voucher vận chuyển ${esc(c.shipPromo.code)}</span><b>-${money(c.shipVoucherOff)}</b></div>` : ''}
         ${c.platOff ? `<div class="co-row off"><span>🎁 Ưu đãi Lâm Thao Ăn Gì (${c.platPct}%)</span><b>-${money(c.platOff)}</b></div>` : ''}
-        ${c.shipMode === 'need-loc' ? `<div class="co-row"><span>Phí giao hàng</span><b style="color:var(--orange)">Chia sẻ vị trí để tính</b></div>`
+        ${c.shipMode === 'need-loc' ? `<div class="co-row"><span>Phí giao hàng</span><b style="color:var(--orange)">${CART.manual ? 'Shipper báo sau' : 'Chia sẻ vị trí để tính'}</b></div>${CART.manual ? `<div class="co-hint" style="margin:-2px 0 4px">Phí ship tính theo quãng đường: ${money(SHIPCFG.base)} cho ${String(SHIPCFG.baseKm).replace('.', ',')} km đầu, +${money(SHIPCFG.perKm)} mỗi km tiếp theo. Shipper báo phí chính xác khi có vị trí, bạn trả khi nhận hàng.</div>` : ''}`
           : `<div class="co-row"><span>Phí giao hàng${c.shipMode === 'km' ? ` <small>· ${String(c.km).replace('.', ',')} km</small>` : ''}</span><b>${c.shipBase ? money(c.shipBase) : 'Miễn phí'}</b></div>`}
         ${c.night ? `<div class="co-row"><span>Phụ phí ship đêm <small>· ${NIGHT.from}h - ${NIGHT.to}h</small></span><b>${money(c.night)}</b></div>` : ''}
         ${c.wx ? `<div class="co-row"><span>🌧 ${esc(WEATHER.label)}</span><b>${money(c.wx)}</b></div>` : ''}
@@ -1157,7 +1164,7 @@
         <div class="co-pay">${BANK && CART.pay === 'bank' ? '🏦 Sau khi bấm đặt đơn, bạn sẽ nhận mã QR để chuyển khoản. Nội dung chuyển khoản là mã đơn.' : '💵 Thanh toán tiền mặt khi nhận hàng'}</div>
       </section>
 
-      <div class="co-foot"><button class="sheet-btn" data-placeorder ${CART.loc && !MAINT.on ? '' : 'disabled'}>${MAINT.on ? '🛠 Đang bảo trì – chưa nhận đơn' : CART.loc ? 'Đặt đơn · ' + money(c.total) : 'Chia sẻ vị trí để đặt đơn'}</button></div>
+      <div class="co-foot"><button class="sheet-btn" data-placeorder ${(CART.loc || CART.manual) && !MAINT.on ? '' : 'disabled'}>${MAINT.on ? '🛠 Đang bảo trì – chưa nhận đơn' : CART.loc ? 'Đặt đơn · ' + money(c.total) : CART.manual ? 'Đặt đơn thủ công · ' + money(c.total) + ' + ship' : 'Chia sẻ vị trí để đặt đơn'}</button></div>
     </div>`);
     if (keepScroll) sheetEl.scrollTop = keepScroll;
   }
@@ -1214,39 +1221,49 @@
     if (maintBlock()) return;
     const { s, lines } = cartData(); if (!s || !lines.length) return;
     if (s.open === false) return toast('Quán đang đóng cửa');
-    if (!CART.loc) return toast('Vui lòng chia sẻ vị trí giao hàng để gửi đơn');
+    if (!CART.loc && !CART.manual) return toast('Vui lòng chia sẻ vị trí giao hàng, hoặc chọn "Đặt đơn thủ công"');
+    const manual = !CART.loc;   // không có vị trí → đơn thủ công
     const addr = (CART.address || '').trim();
     if (addr.length < 5) return toast('Vui lòng nhập địa chỉ nhận hàng');
     const c = calc(s, lines, CART.promo);
-    if (c.shipMode === 'need-loc') return toast('Vui lòng chia sẻ vị trí để tính phí giao hàng');
+    if (c.shipMode === 'need-loc' && !manual) return toast('Vui lòng chia sẻ vị trí để tính phí giao hàng');
+    if (manual && addr.length < 10) return toast('Đặt đơn thủ công cần địa chỉ thật rõ (số nhà, thôn/xóm…) để shipper tìm được bạn');
     btn.disabled = true;
     const pay = BANK && CART.pay === 'bank' ? 'bank' : 'cash';
     try {
       const data = {
         code:'LT' + Date.now().toString().slice(-6), uid:S.user.uid, customerName:S.user.name, customerPhone:S.user.phone,
-        address:`${addr}, ${S.area}`, note:(CART.note || '').trim(), shopId:s.id, shopName:s._d.name, shopPhone:s._d.phone || '', shopAddress:s._d.address || '', shopLat:s.lat ?? null, shopLng:s.lng ?? null, lat:CART.loc.lat, lng:CART.loc.lng, locAcc:CART.loc.acc,
+        address:`${addr}, ${S.area}`, note:(CART.note || '').trim(), shopId:s.id, shopName:s._d.name, shopPhone:s._d.phone || '', shopAddress:s._d.address || '', shopLat:s.lat ?? null, shopLng:s.lng ?? null, ...(manual ? { manualLoc:true } : { lat:CART.loc.lat, lng:CART.loc.lng, locAcc:CART.loc.acc }),   /* manualLoc: không có lat/lng, shipper tự xin vị trí và báo phí ship */
         items:lines.map(l => ({ name:l.raw, price:l.price, qty:l.qty })), subtotal:c.sub, discount:c.disc + c.promoOff + c.platOff, ...(c.platOff ? { platformOff:c.platOff, platformPct:c.platPct } : {}), promoCode:c.promo ? c.promo.code : '',
         shipFee:c.ship - c.shipVoucherOff, shipFull:c.shipFull, ...(c.shipVoucherOff ? { shipVoucherOff:c.shipVoucherOff, shipVoucherCode:c.shipPromo.code } : {}), ...(c.shopShip ? { adminShip:c.shopShip } : {})   /* phần ship hỗ trợ (freeship) do Admin chịu → vào ví tài xế, quán nhận đủ tiền món */, ...(c.night ? { nightFee:c.night } : {}), ...(c.wx ? { weatherFee:c.wx } : {}), distanceKm:c.km, total:c.total, payment:pay, ...(pay === 'bank' ? { payStatus:'unpaid' } : {}), status:'pending',
       };
       const ref = await FB.placeOrder(data);
       FB.notifyNewOrder(ref.id, data);   // Gmail admin + Zalo quán/admin (chạy nền)
       FB.updateMyProfile(S.user.uid, { address:addr }).catch(() => {}); S.user.address = addr;
-      CART.q = {}; CART.promo = ''; CART.shipPromo = ''; CART.note = ''; CART.address = null; CART.loc = null; CART.pay = 'cash';
+      CART.q = {}; CART.promo = ''; CART.shipPromo = ''; CART.note = ''; CART.address = null; CART.loc = null; CART.manual = false; CART.pay = 'cash';
       closeSheet(); S.orders.tab = 'proc'; go('orders');
-      if (pay === 'bank') bankSheet({ ...data, id:ref.id }); else { toast('Đặt đơn thành công! Đang chờ tài xế nhận đơn.'); pushAskAfterOrder(); }
+      if (pay === 'bank') bankSheet({ ...data, id:ref.id }); else { toast(manual ? 'Đặt đơn thành công! Shipper sẽ liên hệ xin vị trí của bạn.' : 'Đặt đơn thành công! Đang chờ tài xế nhận đơn.'); pushAskAfterOrder(); }
     } catch (e) { btn.disabled = false; toast(FB.errMsg(e)); }
+  }
+  /* Không xin được vị trí (chặn quyền, mở trong Facebook/Zalo, thiết bị không hỗ trợ, tắt GPS…) → tự chuyển sang đặt đơn thủ công */
+  function goManual(why) {
+    CART.manual = true; readCheckout(); checkoutSheet();
+    toast(why || 'Không lấy được vị trí. Bạn vẫn đặt đơn bình thường, shipper sẽ liên hệ xin vị trí sau.');
   }
   function shareLoc(btn) {
     if (CART.loc) return;
-    if (!navigator.geolocation) return toast('Thiết bị không hỗ trợ định vị');
+    if (!navigator.geolocation) return goManual('Thiết bị/trình duyệt này không hỗ trợ định vị. Chuyển sang đặt đơn thủ công, shipper sẽ liên hệ xin vị trí.');
     btn.disabled = true; btn.textContent = 'Đang lấy vị trí…';
-    navigator.geolocation.getCurrentPosition(p => {
-      CART.loc = { lat:+p.coords.latitude.toFixed(6), lng:+p.coords.longitude.toFixed(6), acc:Math.round(p.coords.accuracy) };
-      readCheckout(); checkoutSheet(); toast('Đã lưu vị trí của bạn');
-    }, e => {
-      btn.disabled = false; btn.textContent = '📍 Chia sẻ vị trí giao hàng (bắt buộc)';
-      toast(e.code === 1 ? 'Bạn đã chặn quyền vị trí. Hãy cho phép "Vị trí" cho trang web rồi thử lại.' : 'Không lấy được vị trí, hãy bật GPS rồi thử lại.');
-    }, { enableHighAccuracy:true, timeout:20000, maximumAge:0 });
+    let done = false;
+    const fail = e => { if (done) return; done = true; goManual(e && e.code === 1 ? 'Bạn chưa cấp quyền vị trí. Chuyển sang đặt đơn thủ công, shipper sẽ liên hệ xin vị trí.' : 'Không lấy được vị trí. Chuyển sang đặt đơn thủ công, shipper sẽ liên hệ xin vị trí.'); };
+    const guard = setTimeout(() => fail({ code:3 }), 25000);   // một số webview (Facebook/Zalo) không bao giờ gọi lại → tự chuyển sau 25 giây
+    try {
+      navigator.geolocation.getCurrentPosition(p => {
+        if (done) return; done = true; clearTimeout(guard);
+        CART.loc = { lat:+p.coords.latitude.toFixed(6), lng:+p.coords.longitude.toFixed(6), acc:Math.round(p.coords.accuracy) }; CART.manual = false;
+        readCheckout(); checkoutSheet(); toast('Đã lưu vị trí của bạn');
+      }, e => { clearTimeout(guard); fail(e); }, { enableHighAccuracy:true, timeout:20000, maximumAge:0 });
+    } catch (e) { clearTimeout(guard); fail(e); }   // webview chặn hẳn API → ném lỗi
   }
   function reorder(o) {
     if (!LIVE) return toast('Đã thêm món vào giỏ hàng');
@@ -1544,6 +1561,7 @@
     const po = t.closest('[data-placeorder]'); if (po) return placeOrderNow(po);
     const cse = t.closest('[data-consultsend]'); if (cse) return sendConsult(cse);
     const sl = t.closest('[data-shareloc]'); if (sl) return shareLoc(sl);
+    if (t.closest('[data-manualloc]')) return goManual('Đã chuyển sang đặt đơn thủ công. Shipper sẽ liên hệ xin vị trí của bạn.');
     if (svcClick(t)) return;
     const heart = t.closest('[data-heart]');
     if (heart) {

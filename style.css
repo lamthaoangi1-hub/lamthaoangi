@@ -501,6 +501,9 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%}
 .co-loc-tx span{display:block;font-size:12.5px;color:var(--ink-2);margin-top:2px;line-height:1.35}
 .co-loc-btn{flex:none;height:40px;padding:0 14px;border-radius:20px;background:var(--orange);color:#fff;font-weight:700;font-size:13.5px}
 .co-loc-btn:disabled{opacity:.6}
+.co-loc.manual{background:#eef5ff;border-color:#c7dcfb}
+.co-loc-btn.alt{background:#fff;color:var(--ink);border:1px solid var(--line, #d9dee5)}
+.co-loc-skip{display:inline-block;margin-top:6px;font-size:12.5px;font-weight:600;color:var(--orange);text-decoration:underline;cursor:pointer}
 .co-sum{background:#fafbfc}
 .co-row{display:flex;justify-content:space-between;gap:10px;padding:6px 0;font-size:14.5px;color:var(--ink-2)}
 .co-row b{color:var(--ink);font-weight:600}
