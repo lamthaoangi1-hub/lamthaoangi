@@ -1164,3 +1164,25 @@ body.has-hcart .shop-list{padding-bottom:calc(var(--nav-h) + 84px)}
 
 /* trang đăng nhập / đăng ký: ẩn nút nổi Zalo, Tải App cho khỏi che biểu mẫu */
 body.tab-auth .zalo-fab,body.tab-auth .install-fab{display:none!important}
+
+/* ---------- trang quán gọn lại (ảnh bìa nhỏ) để thực đơn / danh mục lên cao hơn ---------- */
+.sp2-cover:not(.fx){height:148px}
+.sp2-cover:not(.fx) .sp2-thumb{width:84px;height:84px;bottom:-30px;right:14px;border-radius:14px;border-width:2px}
+.sp2-info:not(.fx-info){padding:12px 14px 10px}
+.sp2-info:not(.fx-info) h2{font-size:20px;padding-right:100px;margin-bottom:6px}
+.sp2-info:not(.fx-info) .sp2-rate{font-size:13.5px;gap:5px}
+.sp2-info:not(.fx-info) .sp2-star{font-size:17px}
+.sp2-info:not(.fx-info) .sp2-rate b{font-size:15px}
+.sp2-info:not(.fx-info) .sp2-eta svg{width:15px;height:15px}
+.sp2-info:not(.fx-info) .sp2-hours{margin-top:6px;font-size:13.5px;gap:6px}
+.sp2-info:not(.fx-info) .sp2-ico svg{width:18px;height:18px}
+.sp2-info:not(.fx-info) .sp2-open{padding:4px 10px;font-size:12.5px}
+.sp2-info:not(.fx-info) .sp2-open svg{width:15px;height:15px}
+.sp2-info:not(.fx-info) .sp2-addr{margin-top:5px;font-size:12.5px}
+.sp2-info:not(.fx-info) .sp2-promos{margin-top:10px}
+.sp2-info:not(.fx-info) .sp2-pchip b,.sp2-info:not(.fx-info) .sp2-pchip i{padding-top:7px;padding-bottom:7px;font-size:13.5px}
+.sp2-info:not(.fx-info) .sp2-acts{margin-top:10px;gap:10px}
+.sp2-info:not(.fx-info) .sp2-acts button{height:36px;padding:0 14px;font-size:14px;gap:6px}
+.sp2-info:not(.fx-info) .sp2-acts svg{width:18px;height:18px}
+.sp2-info:not(.fx-info) .sp2-desc{margin-top:8px;font-size:13px}
+.sp2-sticky:not(.fx){border-top-width:6px}

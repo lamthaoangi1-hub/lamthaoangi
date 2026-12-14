@@ -7,3 +7,4 @@ Các file sửa: `app.js`, `style.css`, `index.html` (chỉ đổi số phiên b
 3. **Mở link quán từ Facebook → chọn món → Đặt món → đăng nhập/đăng ký → về TRANG CHỦ và hiện luôn bảng xác nhận đơn** (không phải vào lại quán).
 4. **Thanh giỏ hàng nổi ở trang chủ** (món + tổng tiền, bấm để mở lại bảng đặt món, nút ✕ để xóa giỏ).
 5. Giỏ hàng được nhớ trong máy 12 giờ (theo tên món), tải lại trang vẫn còn.
+6. **Trang quán gọn lại**: ảnh bìa thấp hơn (230px → 148px), logo, tên, đánh giá, giờ mở cửa, nút Đặt nhóm / Chia sẻ nhỏ gọn hơn để thanh Danh mục + thực đơn lên cao, không bị đẩy xuống dưới. Chỉ sửa style.css.
