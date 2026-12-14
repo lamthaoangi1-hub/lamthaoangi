@@ -794,7 +794,7 @@
   /* Đăng nhập và Đăng ký là 2 trang riêng (#login / #register), mỗi trang chỉ hiện 1 biểu mẫu */
   function renderAuth() {
     const reg = S.authTab === 'register';
-    const pend = AUTH_RESUME ? '<div class="auth-pend">🛒 Giỏ hàng của bạn đã được giữ lại, đăng nhập xong sẽ hiện ngay để bạn đặt món.</div>' : '';
+    const pend = '';
     $('#view-auth').innerHTML = `
       <div class="hero auth-hero"><button class="back" data-authback aria-label="Quay lại">${ic('chevLeft')}Quay lại</button>${logo('sm')}
         <div class="auth-title">${reg ? 'Tạo tài khoản' : 'Chào mừng bạn'}</div><div class="auth-sub">${reg ? 'Đăng ký nhanh để đặt món tại Lâm Thao' : 'Đăng nhập để tiếp tục đặt món'}</div></div>
