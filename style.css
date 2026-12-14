@@ -1130,3 +1130,37 @@ body.tab-home .slot{display:flex}
 .pd-price s{color:#9a9484;font-weight:500;font-size:14px;margin-left:4px}
 .pd-price i{font-style:normal;background:#d92d20;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:800;vertical-align:middle}
 @media(max-width:360px){.fx-groups .pg-grid{gap:9px}.fx-groups .pg-wrap{margin:12px 10px 0}.pg-price strong{font-size:15.5px}}
+
+
+/* ---------- nút + / − trong bảng xác nhận đơn ---------- */
+.co-item{align-items:center}
+.co-item .co-name small.co-unit{display:block;color:var(--ink-3,#8d949e);font-size:12px;font-weight:500;margin-top:2px}
+.co-item .co-step{gap:6px}
+.co-item .co-step button{width:30px;height:30px;font-size:18px}
+.co-item .co-step i{min-width:20px}
+.co-item > b{min-width:64px;text-align:right}
+
+/* ---------- đăng nhập / đăng ký: mỗi trang 1 biểu mẫu ---------- */
+.auth-solo{margin-top:-74px!important;position:relative;z-index:3}
+.reg-card.auth-solo{box-shadow:0 8px 30px rgba(16,19,26,.1);border-radius:28px}
+.auth-head{font-family:var(--font-h);font-weight:700;font-size:22px;letter-spacing:-.4px;padding:22px 18px 0}
+.auth-card.auth-solo .form{padding-top:0}
+.auth-switch{text-align:center;margin-top:18px;font-size:15px;color:var(--ink-2,#4b525c)}
+.auth-switch a{color:var(--green-d);font-weight:700;margin-left:4px}
+.auth-pend{margin:14px 18px 0;padding:10px 12px;border-radius:14px;background:var(--green-l);color:var(--green-d);font-size:13.5px;line-height:1.4;font-weight:600}
+.reg-card .auth-pend{margin:0 0 12px}
+
+/* ---------- thanh giỏ hàng nổi ở trang chủ ---------- */
+#home-cart{position:absolute;left:14px;right:84px;bottom:calc(var(--nav-h) + 12px);z-index:24;display:flex;align-items:stretch;border-radius:40px;background:var(--green-d);box-shadow:0 8px 22px rgba(14,138,67,.38);overflow:hidden}
+#home-cart[hidden]{display:none}
+#home-cart .hc-main{flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:8px 8px 8px 14px;color:#fff;text-align:left}
+#home-cart .hc-ic{font-size:22px;flex:none}
+#home-cart .hc-tx{flex:1;min-width:0;display:flex;flex-direction:column}
+#home-cart .hc-tx b{font-family:var(--font-h);font-weight:700;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#home-cart .hc-tx small{font-size:11px;opacity:.85}
+#home-cart strong{flex:none;font-family:var(--font-h);font-weight:800;font-size:14px;color:#fff}
+#home-cart .hc-x{flex:none;width:38px;color:#fff;font-size:15px;background:rgba(0,0,0,.14)}
+body.has-hcart .shop-list{padding-bottom:calc(var(--nav-h) + 84px)}
+
+/* trang đăng nhập / đăng ký: ẩn nút nổi Zalo, Tải App cho khỏi che biểu mẫu */
+body.tab-auth .zalo-fab,body.tab-auth .install-fab{display:none!important}

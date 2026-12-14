@@ -791,12 +791,25 @@
 
   /* ---------------- AUTH ---------------- */
   const field = (icon, ph, type = 'text', name = '', pw = false) => `<div class="field" data-f="${name}">${icon}<input name="${name}" type="${type}" placeholder="${ph}" ${type === 'tel' ? 'inputmode="numeric" maxlength="11"' : ''} autocomplete="${pw ? 'current-password' : 'off'}">${pw ? `<button type="button" class="eye" data-eye aria-label="Hiện mật khẩu">${ic('eyeOff')}</button>` : ''}</div><div class="err-msg" data-e="${name}"></div>`;
+  /* Đăng nhập và Đăng ký là 2 trang riêng (#login / #register), mỗi trang chỉ hiện 1 biểu mẫu */
   function renderAuth() {
+    const reg = S.authTab === 'register';
+    const pend = AUTH_RESUME ? '<div class="auth-pend">🛒 Giỏ hàng của bạn đã được giữ lại, đăng nhập xong sẽ hiện ngay để bạn đặt món.</div>' : '';
     $('#view-auth').innerHTML = `
-      <div class="hero auth-hero"><button class="back" data-go="profile" aria-label="Quay lại">${ic('chevLeft')}Quay lại</button>${logo('sm')}
-        <div class="auth-title">Chào mừng bạn</div><div class="auth-sub">Đăng nhập hoặc tạo tài khoản để tiếp tục</div></div>
-      <div class="auth-card">
-        <div class="tabs"><button data-atab="login" class="${S.authTab === 'login' ? 'on' : ''}">Đăng nhập</button><button data-atab="register" class="${S.authTab === 'register' ? 'on' : ''}">Đăng ký</button></div>
+      <div class="hero auth-hero"><button class="back" data-authback aria-label="Quay lại">${ic('chevLeft')}Quay lại</button>${logo('sm')}
+        <div class="auth-title">${reg ? 'Tạo tài khoản' : 'Chào mừng bạn'}</div><div class="auth-sub">${reg ? 'Đăng ký nhanh để đặt món tại Lâm Thao' : 'Đăng nhập để tiếp tục đặt món'}</div></div>
+      ${reg ? `<div class="reg-card auth-solo" id="reg-card">${pend}<h2>Đăng ký tài khoản</h2><p>Tạo tài khoản để khám phá nhiều món ngon tại Lâm Thao</p>
+        <form id="reg-form" novalidate>
+          ${field(fx.userF, 'Họ và tên', 'text', 'rname')}
+          ${field(fx.phoneF, 'Số điện thoại', 'tel', 'rphone')}
+          ${field(fx.lockF, 'Mật khẩu', 'password', 'rpass', true)}
+          ${field(fx.lockF, 'Nhập lại mật khẩu', 'password', 'rpass2', true)}
+          <div class="agree"><label><input type="checkbox" id="agree" checked><span>Tôi đồng ý với <a href="#" data-act="terms">Điều khoản sử dụng</a> và <a href="#" data-act="privacy">Chính sách bảo mật</a></span></label></div>
+          <button class="btn-main" type="submit" style="margin-top:16px;height:60px">Tạo tài khoản</button>
+        </form>
+        <div class="auth-switch">Đã có tài khoản? <a href="#login" data-atab="login">Đăng nhập</a></div></div>`
+      : `<div class="auth-card auth-solo">${pend}
+        <div class="auth-head">Đăng nhập</div>
         <form class="form on" id="login-form" novalidate>
           ${field(fx.phoneF, 'Số điện thoại', 'tel', 'phone')}
           ${field(fx.lockF, 'Mật khẩu', 'password', 'pass', true)}
@@ -805,16 +818,9 @@
           ${LIVE ? '' : `<div class="or">Hoặc tiếp tục với</div>
           <div class="social"><button type="button" data-social="Google">${fx.google}Google</button><button type="button" data-social="Facebook">${fx.facebook}Facebook</button><button type="button" data-social="Apple">${fx.apple}Apple</button></div>`}
         </form>
-      </div>
-      <div class="reg-card" id="reg-card"><h2>Đăng ký tài khoản</h2><p>Tạo tài khoản để khám phá nhiều món ngon tại Lâm Thao</p>
-        <form id="reg-form" novalidate>
-          ${field(fx.userF, 'Họ và tên', 'text', 'rname')}
-          ${field(fx.phoneF, 'Số điện thoại', 'tel', 'rphone')}
-          ${field(fx.lockF, 'Mật khẩu', 'password', 'rpass', true)}
-          ${field(fx.lockF, 'Nhập lại mật khẩu', 'password', 'rpass2', true)}
-          <div class="agree"><label><input type="checkbox" id="agree" checked><span>Tôi đồng ý với <a href="#" data-act="terms">Điều khoản sử dụng</a> và <a href="#" data-act="privacy">Chính sách bảo mật</a></span></label></div>
-          <button class="btn-main" type="submit" style="margin-top:16px;height:60px">Tạo tài khoản</button>
-        </form></div><div style="height:28px"></div>`;
+        <div class="auth-switch">Chưa có tài khoản? <a href="#register" data-atab="register">Đăng ký ngay</a></div>
+      </div>`}
+      <div style="height:28px"></div>`;
     bindAuth();
   }
   function setErr(form, name, msg) {
@@ -825,19 +831,19 @@
   const validPhone = p => /^0\d{9}$/.test(p);
   function bindAuth() {
     const lf = $('#login-form'), rf = $('#reg-form');
-    lf.addEventListener('submit', e => {
+    if (lf) lf.addEventListener('submit', e => {
       e.preventDefault();
       const phone = lf.phone.value.trim(), pass = lf.pass.value;
       let bad = setErr(lf, 'phone', validPhone(phone) ? '' : 'Số điện thoại gồm 10 số, bắt đầu bằng 0');
       bad = setErr(lf, 'pass', pass.length >= 6 ? '' : 'Mật khẩu tối thiểu 6 ký tự') || bad;
       if (bad) return;
-      if (LIVE) { FB.login(phone, pass).then(() => { toast('Đăng nhập thành công'); go('profile'); }).catch(er => setErr(lf, 'pass', FB.errMsg(er))); return; }
+      if (LIVE) { FB.login(phone, pass).then(() => { toast('Đăng nhập thành công'); afterAuth(); }).catch(er => setErr(lf, 'pass', FB.errMsg(er))); return; }
       const u = S.users.find(x => x.phone === phone);
       if (!u) return void setErr(lf, 'phone', 'Số điện thoại chưa được đăng ký');
       if (u.pass !== pass) return void setErr(lf, 'pass', 'Mật khẩu không đúng');
       loginAs(u);
     });
-    rf.addEventListener('submit', e => {
+    if (rf) rf.addEventListener('submit', e => {
       e.preventDefault();
       const n = rf.rname.value.trim(), p = rf.rphone.value.trim(), a = rf.rpass.value, b = rf.rpass2.value;
       let bad = setErr(rf, 'rname', n.length >= 2 ? '' : 'Vui lòng nhập họ và tên');
@@ -846,7 +852,7 @@
       bad = setErr(rf, 'rpass2', a === b ? '' : 'Mật khẩu nhập lại không khớp') || bad;
       if (bad) return;
       if (!$('#agree').checked) return toast('Vui lòng đồng ý Điều khoản & Chính sách');
-      if (LIVE) { FB.register(n, p, a).then(() => { toast('Tạo tài khoản thành công 🎉'); go('profile'); }).catch(er => setErr(rf, 'rphone', FB.errMsg(er))); return; }
+      if (LIVE) { FB.register(n, p, a).then(() => { toast('Tạo tài khoản thành công 🎉'); afterAuth(); }).catch(er => setErr(rf, 'rphone', FB.errMsg(er))); return; }
       if (S.users.some(x => x.phone === p)) return void setErr(rf, 'rphone', 'Số điện thoại đã được đăng ký');
       const u = { name:n, phone:p, pass:a }; S.users.push(u); store.set('users', S.users);
       toast('Tạo tài khoản thành công 🎉'); loginAs(u);
@@ -854,8 +860,21 @@
   }
   function loginAs(u) {
     S.user = { name:u.name, phone:u.phone }; store.set('user', S.user);
-    toast('Xin chào, ' + u.name + '!'); go('profile');
+    toast('Xin chào, ' + u.name + '!'); afterAuth();
   }
+  /* Đăng nhập / đăng ký xong: nếu khách đang chọn món dở (vd. mở link quán từ Facebook) thì về TRANG CHỦ và hiện luôn giỏ hàng để đặt, không bắt vào lại quán */
+  let AUTH_RESUME = false;
+  function afterAuth() {
+    if (!AUTH_RESUME) return go('profile');
+    go('home');
+    const wait = n => {
+      if (!AUTH_RESUME) return;
+      if (S.user) { AUTH_RESUME = false; if (cartData().lines.length) checkoutSheet(); return; }
+      if (n < 40) setTimeout(() => wait(n + 1), 250); else AUTH_RESUME = false;   // hồ sơ chưa tải xong sau ~10 giây: thôi, khách bấm giỏ hàng ở trang chủ
+    };
+    wait(0);
+  }
+  const authBack = () => { if (AUTH_RESUME) { AUTH_RESUME = false; go('home'); } else go('profile'); };
 
   /* ---------------- SHOP DETAIL ---------------- */
   /* ---------------- TRANG QUÁN (toàn màn hình) ---------------- */
@@ -999,14 +1018,14 @@
     if (!shopPageOpen) history.pushState({ sp:1 }, '', '#shop');
     shopPageOpen = true;
   }
-  function hideShopPage() { shopPageOpen = false; $('#shop-page').classList.remove('open'); closeSheet(); }
+  function hideShopPage() { shopPageOpen = false; $('#shop-page').classList.remove('open'); closeSheet(); renderHomeCart(); }
 
   /* ---------------- GIỎ HÀNG & ĐẶT ĐƠN (chế độ LIVE) ---------------- */
   function cartData() {
     const s = SHOPS.find(x => x.id === CART.shop);
     if (!s) return { s:null, lines:[] };
     const lines = Object.entries(CART.q).filter(([i, q]) => q > 0 && s.menu[i] && s.menu[i][2] !== false)
-      .map(([i, q]) => ({ name:s.menu[i][0], raw:s._d.menu[i].name, price:s.menu[i][1], qty:q }));
+      .map(([i, q]) => ({ i:+i, name:s.menu[i][0], raw:s._d.menu[i].name, price:s.menu[i][1], qty:q }));
     return { s, lines };
   }
   /* Voucher: type 'discount' (giảm tiền món, mặc định) hoặc 'ship' (giảm phí vận chuyển; full = miễn phí ship). kind chỉ nhận đúng loại. */
@@ -1063,9 +1082,59 @@
     const shipVoucherOff = shipPromo ? Math.min(ship, shipPromo.full ? ship : promoValue(shipPromo, ship)) : 0;
     return { sub, disc, promo, promoOff, platOff, platPct, ship, shipPromo, shipVoucherOff, shipBase, night, wx, shipFull, shopShip, shipMode:q.mode, km:q.km, extraKm:q.extraKm, freeBase:hit, freeAll:hit && !!s.freeShipAll, toFree:(s.freeShipMin && !hit) ? s.freeShipMin - sub : 0, freeAllShop:!!s.freeShipAll, total:sub - disc - promoOff - platOff + ship - shipVoucherOff };
   }
+  /* ---- Nút + / − ngay trong bảng "Xác nhận đơn hàng" ---- */
+  function cartStep(i, d) {
+    const s = SHOPS.find(x => x.id === CART.shop); if (!s) return;
+    const cur = CART.q[i] || 0, nq = Math.min(99, Math.max(0, cur + d)); if (nq === cur) return;
+    if (nq) CART.q[i] = nq; else delete CART.q[i];
+    const c = $('#ctl-' + i); if (c) c.innerHTML = spCtl(s, i);   // đồng bộ nút + / − ở trang quán đang mở phía sau
+    updateCartUI(); renderHomeCart();
+    if (!cartData().lines.length) { closeSheet(); return toast('Giỏ hàng đã trống'); }
+    if ($('#sheet .co-cons')) { readConsultForm(); consultSheet(); } else { readCheckout(); checkoutSheet(); }
+  }
+  function readConsultForm() {
+    const CS = CART.cs || (CART.cs = {}), v = id => $('#' + id);
+    ['name', 'phone', 'zalo', 'note'].forEach(k => { const el = v('cs-' + k); if (el) CS[k] = el.value; });
+  }
+
+  /* ---- Lưu giỏ hàng (theo TÊN món, không theo số thứ tự) để khách mở lại link / tải lại trang vẫn còn ---- */
+  const CART_KEEP_MS = 12 * 36e5;
+  let cartRestored = false;   // chỉ ghi đè giỏ đã lưu SAU khi đã thử khôi phục (tránh xóa giỏ lúc trang vừa mở, quán chưa tải xong)
+  function saveCart() {
+    if (!LIVE || !cartRestored) return;
+    const { s, lines } = cartData();
+    if (!s || !lines.length) { if (store.get('cart', null)) store.set('cart', null); return; }
+    store.set('cart', { shop:s.id, t:Date.now(), items:lines.map(l => [l.raw, l.qty]) });
+  }
+  function restoreCart() {
+    if (!LIVE) return;
+    cartRestored = true;
+    if (CART.shop) return;
+    const sv = store.get('cart', null); if (!sv || !sv.shop || Date.now() - (sv.t || 0) > CART_KEEP_MS) return;
+    const s = SHOPS.find(x => x.id === sv.shop); if (!s || !s._d || sectorOf(s) === 'service') return;
+    const q = {};
+    (sv.items || []).forEach(([name, qty]) => { const i = s._d.menu.findIndex(m => m.name === name && m.available !== false); if (i >= 0 && qty > 0) q[i] = Math.min(99, +qty); });
+    if (!Object.keys(q).length) return;
+    CART.shop = s.id; CART.q = q; renderHomeCart();
+  }
+  /* Thanh giỏ hàng nổi ở TRANG CHỦ: khách chọn món xong (hoặc vừa đăng nhập xong) thấy giỏ ngay, bấm là đặt, không cần vào lại quán */
+  function renderHomeCart() {
+    saveCart();
+    let el = $('#home-cart');
+    const { s, lines } = LIVE ? cartData() : { s:null, lines:[] };
+    const show = !!(s && lines.length && S.tab === 'home');
+    document.body.classList.toggle('has-hcart', show);
+    if (!show) { if (el) el.hidden = true; return; }
+    if (!el) { el = document.createElement('div'); el.id = 'home-cart'; $('#app').appendChild(el); }
+    const n = lines.reduce((a, l) => a + l.qty, 0), sub = lines.reduce((a, l) => a + l.price * l.qty, 0);
+    el.hidden = false;
+    el.innerHTML = `<button type="button" class="hc-main" data-cart><span class="hc-ic">🛒</span><span class="hc-tx"><b>${n} ${sectorOf(s) === 'fashion' ? 'sản phẩm' : 'món'} · ${esc(s.name)}</b><small>Bấm để xem giỏ và đặt món</small></span><strong>${money(sub)}</strong></button><button type="button" class="hc-x" data-cartclear aria-label="Xóa giỏ hàng">✕</button>`;
+  }
+
   function updateCartUI() {
     const bar = $('#cart-bar'), { s, lines } = cartData(); if (!bar || !s) return;
     const n = lines.reduce((a, l) => a + l.qty, 0);
+    saveCart();
     if (s.open === false) { $('#cb-l').textContent = closedNote(s).replace('Đóng cửa', 'Quán đang đóng cửa'); $('#cb-t').textContent = ''; bar.classList.add('empty'); bar.disabled = true; return; }
     $('#cb-l').textContent = `Giỏ hàng (${n} ${(cartData().s && sectorOf(cartData().s) === 'fashion') ? 'sản phẩm' : 'món'})`; $('#cb-t').textContent = money(calc(s, lines, '').sub);
     bar.classList.toggle('empty', !n); bar.disabled = false;
@@ -1113,7 +1182,7 @@
   }
   function checkoutSheet() {
     const { s, lines } = cartData(); if (!s || !lines.length) return toast('Giỏ hàng đang trống');
-    if (!S.user) { closeSheet(); toast('Vui lòng đăng nhập để đặt món'); S.authTab = 'login'; return go('auth'); }
+    if (!S.user) { closeSheet(); toast('Vui lòng đăng nhập hoặc đăng ký để đặt món'); AUTH_RESUME = true; S.authTab = 'login'; return go('auth'); }
     if (sectorOf(s) === 'fashion') return consultSheet();   // Thời trang: không giao hàng / thanh toán trên web, khách để lại SĐT + Zalo để cửa hàng gọi tư vấn
     const sheetEl = $('#sheet'), keepScroll = !sheetEl.hidden && sheetEl.querySelector('.co') ? sheetEl.scrollTop : 0;   // vẽ lại khi đổi cách thanh toán / áp mã / chia sẻ vị trí: giữ nguyên vị trí cuộn
     const c = calc(s, lines, CART.promo);
@@ -1123,7 +1192,7 @@
       <div class="co-head"><h3>Xác nhận đơn hàng</h3><div class="co-shop">🏪 ${esc(s.name)}</div></div>
 
       <section class="co-card"><div class="co-title">Món đã chọn <span>${qtyN} món</span></div>
-        ${lines.map(l => `<div class="co-item"><span class="co-qty">${l.qty}×</span><span class="co-name">${esc(l.name)}</span><b>${money(l.price * l.qty)}</b></div>`).join('')}
+        ${lines.map(l => `<div class="co-item"><span class="co-name">${esc(l.name)}<small class="co-unit">${money(l.price)}</small></span><span class="qty co-step"><button type="button" data-coq="${l.i}" data-d="-1" aria-label="Bớt">−</button><i>${l.qty}</i><button type="button" data-coq="${l.i}" data-d="1" aria-label="Thêm">+</button></span><b>${money(l.price * l.qty)}</b></div>`).join('')}
       </section>
 
       <section class="co-card"><div class="co-title">Thông tin giao hàng</div>
@@ -1176,8 +1245,8 @@
     openSheet(`<div class="co">
       <div class="co-head"><h3>Gửi yêu cầu tư vấn</h3></div>
 
-      <section class="co-card"><div class="co-title">Sản phẩm quan tâm <span>${qtyN} sản phẩm</span></div>
-        ${lines.map(l => `<div class="co-item"><span class="co-qty">${l.qty}×</span><span class="co-name">${esc(l.name)}</span><b>${money(l.price * l.qty)}</b></div>`).join('')}
+      <section class="co-card co-cons"><div class="co-title">Sản phẩm quan tâm <span>${qtyN} sản phẩm</span></div>
+        ${lines.map(l => `<div class="co-item"><span class="co-name">${esc(l.name)}<small class="co-unit">${money(l.price)}</small></span><span class="qty co-step"><button type="button" data-coq="${l.i}" data-d="-1" aria-label="Bớt">−</button><i>${l.qty}</i><button type="button" data-coq="${l.i}" data-d="1" aria-label="Thêm">+</button></span><b>${money(l.price * l.qty)}</b></div>`).join('')}
         <div class="co-row" style="margin-top:8px"><span>Tạm tính <small>(chưa gồm phí giao hàng)</small></span><b>${money(total)}</b></div>
       </section>
 
@@ -1206,7 +1275,7 @@
     try {
       const id = await FB.createConsult(data);
       FB.notifyConsult(id);   // Zalo cho quán + Gmail / Zalo cho Admin (chạy nền)
-      CART.q = {}; CART.cs = null;
+      CART.q = {}; CART.cs = null; renderHomeCart();
       const zl = 'https://zalo.me/' + String(s._d.zalo || '').replace(/\D/g, '');
       openSheet(`<div style="text-align:center;padding:10px 4px 4px"><div style="font-size:52px;line-height:1.1">✅</div><h3 style="margin-top:8px">Đã gửi yêu cầu tư vấn!</h3>
         <p class="sub" style="margin:8px 0 14px;line-height:1.5">Cửa hàng <b>${esc(s.name)}</b> sẽ gọi vào số <b>${esc(phone)}</b>${zalo !== phone ? ` hoặc nhắn Zalo <b>${esc(zalo)}</b>` : ''} để tư vấn cho bạn sớm nhất.<br>Mã yêu cầu: <b>${esc(data.code)}</b></p>
@@ -1302,10 +1371,14 @@
     $('#app').classList.toggle('no-nav', tab === 'auth');
     $('#nav').style.display = tab === 'auth' ? 'none' : 'flex';
     $('#views').style.bottom = tab === 'auth' ? '0' : 'var(--nav-h)';
-    renderNav(); document.body.classList.toggle('tab-home', tab === 'home');
-    if (push && location.hash !== '#' + tab) history.pushState(null, '', '#' + tab);
+    renderNav(); document.body.classList.toggle('tab-home', tab === 'home'); document.body.classList.toggle('tab-auth', tab === 'auth');
+    const hash = tab === 'auth' ? (S.authTab === 'register' ? 'register' : 'login') : tab;
+    if (push && location.hash !== '#' + hash) history.pushState(null, '', '#' + hash);
+    renderHomeCart();
   }
-  window.addEventListener('popstate', () => { if (shopPageOpen) { hideShopPage(); return; } if (hotPageOpen) { hideHotPage(); return; } go(location.hash.slice(1) || 'home', false); });
+  /* #login / #register là 2 trang riêng; #auth cũ vẫn mở trang đăng nhập */
+  const tabOfHash = h => { if (h === 'register' || h === 'login' || h === 'auth') { S.authTab = h === 'register' ? 'register' : 'login'; return 'auth'; } return h; };
+  window.addEventListener('popstate', () => { if (shopPageOpen) { hideShopPage(); return; } if (hotPageOpen) { hideHotPage(); return; } go(tabOfHash(location.hash.slice(1)) || 'home', false); });
   ['gesturestart', 'gesturechange', 'gestureend'].forEach(ev => document.addEventListener(ev, e => e.preventDefault()));
 
   /* ---------------- GIAO HÀNG & MUA HỘ ---------------- */
@@ -1542,7 +1615,9 @@
   document.addEventListener('click', e => {
     const t = e.target;
     const qb = t.closest('[data-qty]');
-    if (qb) { if (!LIVE) return toast('Đây là bản demo, chưa đặt món được'); const i = +qb.dataset.qty, s0 = SHOPS.find(x => x.id === CART.shop); CART.q[i] = Math.max(0, (CART.q[i] || 0) + +qb.dataset.d); const c = $('#ctl-' + i); if (c && s0) c.innerHTML = spCtl(s0, i); updateCartUI(); return; }
+    if (qb) { if (!LIVE) return toast('Đây là bản demo, chưa đặt món được'); const i = +qb.dataset.qty, s0 = SHOPS.find(x => x.id === CART.shop); CART.q[i] = Math.max(0, (CART.q[i] || 0) + +qb.dataset.d); const c = $('#ctl-' + i); if (c && s0) c.innerHTML = spCtl(s0, i); updateCartUI(); renderHomeCart(); return; }
+    const cq = t.closest('[data-coq]'); if (cq) { cartStep(+cq.dataset.coq, +cq.dataset.d); return; }
+    if (t.closest('[data-cartclear]')) { CART.q = {}; CART.promo = ''; CART.shipPromo = ''; renderHomeCart(); toast('Đã xóa giỏ hàng'); return; }
     if (t.closest('[data-shopback]')) { history.back(); return; }
     if (t.closest('[data-hotback]')) { history.back(); return; }
     const hpf = t.closest('[data-hpf]'); if (hpf) { HP.f = hpf.dataset.hpf; renderHotPage(); return; }
@@ -1636,8 +1711,9 @@
       return openSheet(`<h3>${d.title}</h3><div class="sub">${d.time}</div><p style="margin-top:12px;font-size:15px;line-height:1.5">${d.body}</p><button class="sheet-btn" onclick="document.getElementById('sheet-backdrop').click()">Đã hiểu</button>`);
     }
     const at = t.closest('[data-atab]');
-    if (at) { S.authTab = at.dataset.atab; $$('[data-atab]').forEach(b => b.classList.toggle('on', b === at)); if (S.authTab === 'register') { $('#reg-card').scrollIntoView({ behavior:'smooth', block:'start' }); setTimeout(() => $('#reg-form input').focus({ preventScroll:true }), 400); } else { $('#view-auth').scrollTo({ top:0, behavior:'smooth' }); } return; }
-    const au = t.closest('[data-auth]'); if (au) { S.authTab = au.dataset.auth; go('auth'); if (S.authTab === 'register') setTimeout(() => $('#reg-card')?.scrollIntoView({ behavior:'smooth' }), 120); return; }
+    if (at) { e.preventDefault(); S.authTab = at.dataset.atab === 'register' ? 'register' : 'login'; go('auth'); return; }   // Đăng nhập ↔ Đăng ký: 2 trang riêng
+    if (t.closest('[data-authback]')) { authBack(); return; }
+    const au = t.closest('[data-auth]'); if (au) { S.authTab = au.dataset.auth === 'register' ? 'register' : 'login'; go('auth'); return; }
     const eye = t.closest('[data-eye]');
     if (eye) { const inp = eye.parentElement.querySelector('input'); const show = inp.type === 'password'; inp.type = show ? 'text' : 'password'; eye.innerHTML = ic(show ? 'eye' : 'eyeOff'); return; }
     const soc = t.closest('[data-social]'); if (soc && !LIVE) { toast('Đăng nhập bằng ' + soc.dataset.social + ' (demo)'); loginAs({ name:DEMO.name, phone:DEMO.phone }); return; }
@@ -1897,7 +1973,7 @@
       };
       FB.watchShops((l, err) => {
         if (err) return toast('Không tải được danh sách quán');
-        shopsLoaded = true; RAWSHOPS = l; saveShopsCache(l); applyShops(); openDeepLink();
+        shopsLoaded = true; RAWSHOPS = l; saveShopsCache(l); applyShops(); restoreCart(); openDeepLink();
       });
       /* Quán tự đóng/mở theo giờ: mỗi 30 giây kiểm tra, có quán đổi trạng thái thì vẽ lại danh sách */
       setInterval(() => { if (SHOPS.length && SHOPS.map(x => x.open ? 1 : 0).join('') !== openSig) applyShops(); }, 30000);
@@ -1921,6 +1997,7 @@
         } else { S.user = null; if (FB.autoResyncPush) FB.autoResyncPush(null); }
         rebuildOrders();
         if (S.tab === 'profile') renderProfile();
+        if (u && p && AUTH_RESUME && S.tab === 'auth') afterAuth();   // đã đăng nhập sẵn (hồ sơ tải chậm hơn lúc bấm đặt món)
       });
     }).catch(() => toast('Không kết nối được máy chủ dữ liệu'));
   }
@@ -1928,9 +2005,9 @@
   /* Tải sẵn lớp dữ liệu Firebase ngay từ đầu (song song với việc vẽ trang) thay vì đợi vẽ xong mới tải */
   const fbReady = import('./fb.js?v=20261204c'); fbReady.catch(() => {});
   function boot() {
-    const first = location.hash.slice(1);
+    const first = tabOfHash(location.hash.slice(1));
     go(renderers[first] ? first : 'home', false);
-    history.replaceState(null, '', '#' + S.tab);
+    history.replaceState(null, '', '#' + (S.tab === 'auth' ? S.authTab === 'register' ? 'register' : 'login' : S.tab));
     startSlider();
   }
   /* ---- Quán hot: chấm tròn, vuốt, tạm dừng khi chạm; Trang quán: tìm món, chia sẻ, thanh tiêu đề ---- */
@@ -1961,9 +2038,9 @@
   });
   (() => { const pg = $('#shop-page'); if (pg) pg.addEventListener('scroll', () => pg.classList.toggle('scrolled', pg.scrollTop > 170), { passive:true }); })();
   function boot() {
-    const first = location.hash.slice(1);
+    const first = tabOfHash(location.hash.slice(1));
     go(renderers[first] ? first : 'home', false);
-    history.replaceState(null, '', '#' + S.tab);
+    history.replaceState(null, '', '#' + (S.tab === 'auth' ? S.authTab === 'register' ? 'register' : 'login' : S.tab));
     startSlider();
   }
   import('./firebase-config.js?v=20261023a')
