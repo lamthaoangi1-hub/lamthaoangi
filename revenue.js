@@ -21,6 +21,9 @@ export const SPONSOR_WALLET_FROM = Date.UTC(2026, 10, 11, 17, 0, 0);
 export const walletCredit = o => { const v = subsidyOf(o); if (!v) return 0; const d = toDate(o.createdAt || o.updatedAt); return d && d.getTime() >= SPONSOR_WALLET_FROM ? v : 0; };
 /* Số dư điều chỉnh thủ công của ví quán (walletAdj): Admin cộng (+) / trừ (−) / cắt % hàng loạt */
 export const adjOf = (adjs, shopId) => (adjs || []).filter(a => a.shopId === shopId).reduce((t, a) => t + (Number(a.amount) || 0), 0);
+/* Chiết khấu đơn hàng (áp dụng MỌI quán): settings/app.commissionHist = [{ from: mốc ms, pct }]. Mỗi đơn đã giao bị cắt pct% doanh thu quán theo mức đang có tại ngày đặt đơn → đổi % chỉ ảnh hưởng đơn từ ngày áp dụng trở đi. Tiền cắt được TRỪ vào ví quán. */
+export const commissionRate = (hist, t) => { let r = 0; [...(hist || [])].sort((a, b) => a.from - b.from).forEach(h => { if (t >= Number(h.from)) r = Number(h.pct) || 0; }); return r; };
+export const commissionOf = (o, hist) => { if (!o || o.status !== 'done' || ['delivery','errand'].includes(o.type) || !(hist && hist.length)) return 0; const d = toDate(o.createdAt || o.updatedAt); if (!d) return 0; const p = commissionRate(hist, d.getTime()); return p > 0 ? Math.round(earned(o) * p / 100) : 0; };
 export const periodStart = (period, now = new Date()) => {
   const d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   if (period === 'week') d.setDate(d.getDate() - 6);

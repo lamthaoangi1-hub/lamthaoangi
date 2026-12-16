@@ -14,3 +14,11 @@
 2. **GitHub:** chép đè các file, đợi ~1 phút, Ctrl+F5. Không cần cập nhật Apps Script.
 
 File đổi: admin.js, seller.js, fb.js, revenue.js (+ đổi số phiên bản ?v= ở các file import).
+
+---
+## Bổ sung: Chiết khấu đơn hàng áp dụng MỌI quán + nút chỉnh sửa
+- Admin → 🏪 Ví quán → thẻ **💼 Chiết khấu đơn hàng (mọi quán)** → nút **✏️ Chỉnh sửa**: nhập % (0–50, nhập 0 để tắt) và **ngày bắt đầu áp dụng**.
+- Mỗi đơn đã giao bị cắt `% × doanh thu quán` và **tự trừ vào ví** quán đó. Mức % tính theo ngày đặt đơn: đổi % chỉ ảnh hưởng đơn từ ngày áp dụng trở đi, đơn cũ giữ nguyên.
+- Lưu lịch sử các mốc % (có nút Xóa mốc). Lưu ở `settings/app.commissionHist`, **không cần sửa Firestore Rules / Apps Script**.
+- Bảng số dư có thêm cột **Chiết khấu**; tab Ví của quán có thẻ "Chiết khấu đơn hàng (x%)".
+- Lưu ý: tính năng "✂️ Cắt % hàng loạt" làm trước đó là cắt thủ công một lần theo kỳ; đã dùng chiết khấu tự động thì đừng cắt thủ công cùng kỳ để khỏi trừ hai lần.

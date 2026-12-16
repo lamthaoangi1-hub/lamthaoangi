@@ -1,4 +1,4 @@
-import { report, periodControl, metrics, note, dailyView, walletCredit, sponsorOf, adjOf } from './revenue.js?v=20261216a';
+import { report, periodControl, metrics, note, dailyView, walletCredit, sponsorOf, adjOf, commissionOf, commissionRate } from './revenue.js?v=20261216a';
 import { hoursFormHtml, readHours, isOpenNow, hoursText } from './hours.js?v=20261023a';
 import { shopLink, copyText } from './shoplink.js?v=20261103a';
 import { navHtml, fb, track, $, $$, esc, money, fmtTime, toDate, sameDay, badge, payBadge, payText, newestFirst, toast, beep, menuEditorHtml, bindMenuEditor, readMenu, getPos, mapLink, imgUpHtml, bindImgUpload } from './panel.js?v=20261216a';
@@ -11,7 +11,7 @@ export const panel = { key:'seller', title:'Nhà bán hàng', roles:['seller', '
   const PST = { pending:['Chờ Admin chuyển', 'bankwait'], paid:['Đã chuyển khoản', 'bank'], rejected:['Bị từ chối (đã hoàn lại ví)', ''] };
   const MIN_PAYOUT = 200000;   // quán rút tối thiểu 200.000đ (Rules cũng chặn)
   const myPay = () => payouts.filter(p => p.kind === 'shop');
-  const walletInfo = () => { const earned = orders.reduce((a, o) => a + walletCredit(o), 0), adj = adjOf(adjs, me.shopId), used = myPay().filter(p => p.status !== 'rejected').reduce((a, p) => a + Number(p.amount || 0), 0); return { earned, adj, used, bal:Math.max(0, earned + adj - used) }; };   // adj = Admin cộng (+) / trừ (−) / cắt % (walletAdj)
+  const walletInfo = () => { const earned = orders.reduce((a, o) => a + walletCredit(o), 0), adj = adjOf(adjs, me.shopId), comm = orders.reduce((a, o) => a + commissionOf(o, settings.commissionHist), 0), used = myPay().filter(p => p.status !== 'rejected').reduce((a, p) => a + Number(p.amount || 0), 0); return { earned, adj, comm, used, bal:Math.max(0, earned + adj - comm - used) }; };   // adj = Admin cộng (+) / trừ (−) / cắt % (walletAdj)
   function walletTab() {
     const w = walletInfo(), pct = Number(shop.sponsorPct) || 0;
     const cr = orders.filter(o => walletCredit(o) > 0).sort(newestFirst).slice(0, 40), ps = [...myPay()].sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)).slice(0, 20);
@@ -23,7 +23,7 @@ export const panel = { key:'seller', title:'Nhà bán hàng', roles:['seller', '
         <label class="f">Tên chủ tài khoản (không dấu, viết hoa)<input type="text" id="wb-holder" placeholder="NGUYEN VAN A" maxlength="60" value="${esc(bf.holder || '')}" ${bf.busy ? 'disabled' : ''}></label></div>
         <div class="row" style="margin-top:12px;gap:8px"><button class="btn" data-savebank ${bf.busy ? 'disabled' : ''}>${bf.busy ? 'Đang lưu…' : '💾 Lưu tài khoản'}</button></div></div>`;
     return `<div class="section-heading"><h2>Ví nhà bán hàng</h2><p>${pct ? `Admin đang tài trợ <b>${pct}%</b> giá trị món cho khách đặt quán bạn. ` : 'Quán bạn hiện chưa được Admin tài trợ giảm giá. '}Khách được giảm, <b>quán vẫn nhận đủ tiền món</b>; phần giảm do Admin chịu được <b>cộng vào ví</b> khi đơn giao thành công. Bạn rút về tài khoản ngân hàng bằng cách gửi yêu cầu cho Admin.</p></div>
-      <div class="stat"><div class="card"><b>${money(w.bal)}</b><span class="muted">Số dư ví (rút được)</span></div><div class="card"><b>${money(w.earned)}</b><span class="muted">Tổng đã cộng vào ví</span></div><div class="card"><b style="${w.adj < 0 ? 'color:var(--red)' : ''}">${w.adj > 0 ? '+' : ''}${money(w.adj)}</b><span class="muted">Admin cộng / trừ</span></div><div class="card"><b>${money(w.used)}</b><span class="muted">Đã rút / đang chờ</span></div></div>
+      <div class="stat"><div class="card"><b>${money(w.bal)}</b><span class="muted">Số dư ví (rút được)</span></div><div class="card"><b>${money(w.earned)}</b><span class="muted">Tổng đã cộng vào ví</span></div><div class="card"><b style="${w.adj < 0 ? 'color:var(--red)' : ''}">${w.adj > 0 ? '+' : ''}${money(w.adj)}</b><span class="muted">Admin cộng / trừ</span></div>${(settings.commissionHist || []).length ? `<div class="card"><b style="color:var(--red)">${w.comm ? '−' : ''}${money(w.comm)}</b><span class="muted">Chiết khấu đơn hàng (${commissionRate(settings.commissionHist, Date.now())}%)</span></div>` : ''}<div class="card"><b>${money(w.used)}</b><span class="muted">Đã rút / đang chờ</span></div></div>
       ${bankCard}
       <div class="card"><h3>Rút tiền</h3><label class="f">Số tiền muốn rút (đ)<input type="number" id="w-amt" min="${MIN_PAYOUT}" step="1000" value="${esc(bf.amt)}" placeholder="Tối thiểu ${money(MIN_PAYOUT)}"></label>
         <button class="btn" style="margin-top:12px" data-withdraw ${!bank || w.bal < MIN_PAYOUT ? 'disabled' : ''}>${!bank ? 'Nhập tài khoản ngân hàng trước' : w.bal < MIN_PAYOUT ? 'Số dư chưa đủ ' + money(MIN_PAYOUT) + ' để rút' : 'Gửi yêu cầu rút tiền'}</button></div>
@@ -133,7 +133,7 @@ export const panel = { key:'seller', title:'Nhà bán hàng', roles:['seller', '
     if (!first && l.filter(o => o.status === 'pending').length > orders.filter(o => o.status === 'pending').length) { beep(); toast('Có đơn mới!'); }
     orders = l; first = false; if (tab === 'orders' || tab === 'revenue' || tab === 'wallet') draw();
   }));
-  track(fb.watchSettings(s => { settings = s; if (tab === 'orders' || (tab === 'ship' && !document.activeElement?.closest?.('input,textarea,select'))) draw(); }));
+  track(fb.watchSettings(s => { settings = s; if (tab === 'orders' || tab === 'wallet' || (tab === 'ship' && !document.activeElement?.closest?.('input,textarea,select'))) draw(); }));
   track(fb.watchMyPayouts(me.uid, l => { payouts = l; if (tab === 'wallet') draw(); }));
   track(fb.watchMyBank(me.uid, b => { bank = b; if (tab === 'wallet') draw(); }));
   track(fb.watchShopWalletAdj(me.shopId, l => { adjs = l; if (tab === 'wallet') draw(); }));
