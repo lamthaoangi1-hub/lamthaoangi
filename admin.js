@@ -13,7 +13,7 @@ const SAMPLE = [
 export const panel = { key:'admin', title:'Quản trị', roles:['admin'], render(root, me) {
   let tab = 'orders', shops = [], orders = [], live = [], hist = [], histDone = false, histBusy = false, histTotal = null, histErr = '', revRows = null, revBusy = false, revAt = 0, revErr = '', revCalls = null, callsErr = '', shipFs = null, users = [], sync = {}, syncBusy = '', syncMsg = '', promos = [], allPayouts = [], settings = {}, edit = null, ofil = 'all', err = '', imp = null, impBusy = false, ufil = 'seller', mk = null, rp = null, period = 'month', revShop = 'all', paste = null, sel = new Set(), bh = { open:'06:00', close:'21:00' };
   const shopName = id => shops.find(s => s.id === id)?.name || '(đã xóa)';
-  let adjs = [], wa = null, cut = null, cm = null;   // sổ cộng/trừ ví quán; form cộng/trừ thủ công; form cắt % hàng loạt
+  let adjs = [], wa = null, cut = null, cm = null, wl = null, lockBusy = false, lockT = 0;   // sổ cộng/trừ ví quán; form cộng/trừ thủ công; form cắt % hàng loạt
 
   /* ===== Shipper ONLINE (presence/{uid}, shipper tự bật/tắt; realtime) ===== */
   let presence = [];
@@ -252,6 +252,30 @@ export const panel = { key:'admin', title:'Quản trị', roles:['admin'], rende
       <div class="card"><h3>Số dư từng tài xế</h3><div class="table-scroll"><table><thead><tr><th>Tài xế</th><th>Đơn</th><th>Đã cộng vào ví</th><th>Đã chuyển</th><th>Đang chờ</th><th>Số dư</th></tr></thead><tbody>${rows.map(r => `<tr><td><b>${esc(r.name || r.uid)}</b></td><td>${r.n}</td><td>${money(r.earned)}</td><td>${money(r.paid)}</td><td>${money(r.pend)}</td><td><b>${money(r.bal)}</b></td></tr>`).join('') || '<tr><td colspan="6" class="muted">Chưa có dữ liệu</td></tr>'}</tbody></table></div></div>
       <div class="card"><h3>Lịch sử đã xử lý</h3>${done.length ? done.map(p => `<div class="row sb" style="padding:6px 0;border-top:1px solid #eef0f2"><span><b>${esc(p.name || p.uid)}</b> · ${money(p.amount)}<br><span class="muted">${esc(fmtTime(p.createdAt))} · ${esc(p.bankName || '')} ${esc(p.bankAccount || '')}</span></span><span class="badge">${p.status === 'paid' ? 'Đã chuyển khoản' : 'Từ chối'}</span></div>`).join('') : '<div class="muted">Chưa có</div>'}</div>`;
   };
+  /* ---- Khóa quán khi ví thấp: settings/app.walletMin (0 = tắt). Quán có số dư < mức này (và chưa được "miễn khóa") bị đặt shops/{id}.walletLock = true → ẩn khỏi trang chủ, không nhận đơn mới, trang bán hàng bị khóa và yêu cầu nạp ví ---- */
+  const lockEligible = x => x.id && !String(x.id).startsWith('svc-') && x.sector !== 'fashion' && x.sector !== 'service';
+  const lockPlan = min => {   // → [{ shop, bal, lock }] chỉ gồm quán CẦN ĐỔI trạng thái
+    const bal = new Map(walletCalc().rows.map(r => [r.id, r.bal])), out = [];
+    shops.filter(lockEligible).forEach(x => { const b = bal.get(x.id) || 0, want = min > 0 && x.walletFree !== true && b < min; if (want !== (x.walletLock === true)) out.push({ shop:x, bal:b, lock:want }); });
+    return out;
+  };
+  const syncLocks = async (min, quiet) => {
+    if (lockBusy || !revRows || revErr) return 0; lockBusy = true; let n = 0;
+    try { const plan = lockPlan(min); await Promise.all(plan.map(p => fb.patchShop(p.shop.id, { walletLock:p.lock }))); n = plan.length; if (n && !quiet) toast(`Đã cập nhật khóa ${n} quán`); }
+    catch (er) { if (!quiet) toast(fb.errMsg(er)); }
+    lockBusy = false; return n;
+  };
+  const autoLock = () => { clearTimeout(lockT); if (!(Number(settings.walletMin) > 0) || !revRows || revErr) return; lockT = setTimeout(() => syncLocks(Number(settings.walletMin), true), 1500); };
+  const lockCard = () => {
+    const min = Number(settings.walletMin) || 0, locked = shops.filter(x => lockEligible(x) && x.walletLock === true);
+    const form = wl ? `<div class="row" style="gap:6px;margin-top:10px;flex-wrap:wrap">${[30000, 40000, 50000].map(v => `<button class="btn sm ${Number(wl.min) === v ? '' : 'o'}" data-wlpreset="${v}">${money(v)}</button>`).join('')}<button class="btn sm ${Number(wl.min) === 0 ? 'r' : 'o'}" data-wlpreset="0">Tắt khóa</button></div>
+      <label class="f" style="margin-top:8px">Hoặc nhập mức khác (đ)<input type="number" id="wl-min" min="0" max="5000000" step="1000" inputmode="numeric" value="${esc(wl.min)}"></label>
+      <p class="muted" style="margin:6px 0 0">Quán có số dư ví <b>dưới mức này</b> sẽ bị ẩn khỏi trang chủ và bị khóa trang bán hàng cho tới khi nạp thêm. Quán “miễn khóa” không bị ảnh hưởng.</p>
+      <div class="row" style="margin-top:10px;gap:8px"><button class="btn" data-wlsave ${wl.busy ? 'disabled' : ''}>${wl.busy ? 'Đang lưu…' : 'Lưu và áp dụng'}</button><button class="btn o" data-wlclose>Hủy</button></div>` : '';
+    return `<div class="card" style="${min > 0 ? 'background:#fff1f0' : ''}"><div class="row sb" style="gap:8px;flex-wrap:wrap"><span><h3 style="margin:0">🔒 Khóa quán khi ví thấp</h3><span class="muted">${min > 0 ? `Đang BẬT: ví dưới <b style="color:var(--red)">${money(min)}</b> thì ẩn quán + khóa trang bán hàng · hiện khóa <b>${locked.length}</b> quán` : 'Đang tắt – quán không bị khóa theo số dư'}</span></span>${wl ? '' : '<div class="row" style="gap:6px"><button class="btn sm" data-wlopen>✏️ Chỉnh sửa</button>' + (min > 0 ? '<button class="btn sm o" data-wlsync>🔄 Cập nhật ngay</button>' : '') + '</div>'}</div>${form}
+      ${min > 0 && !revRows ? '<p class="muted" style="margin:8px 0 0">Chưa tải dữ liệu đơn – bấm “Tải lại” để tính số dư và khóa chính xác.</p>' : ''}
+      ${locked.length ? `<div style="margin-top:10px">${locked.map(x => `<div class="row sb" style="padding:4px 0;border-top:1px solid #eef0f2"><span>🔒 ${esc(x.name || x.id)}</span><button class="btn sm o" data-wlfree="${esc(x.id)}">Mở khóa (miễn)</button></div>`).join('')}</div>` : ''}</div>`;
+  };
   /* ---- Chiết khấu đơn hàng: một mức % chung cho MỌI quán, lưu lịch sử theo ngày áp dụng ---- */
   const commCard = () => {
     const hist = [...(settings.commissionHist || [])].sort((a, b) => b.from - a.from), cur = commissionRate(hist, Date.now()), d8 = ms => new Date(ms).toLocaleDateString('vi-VN');
@@ -300,7 +324,8 @@ export const panel = { key:'admin', title:'Quản trị', roles:['admin'], rende
       <div class="row sb" style="margin-top:12px;gap:8px;flex-wrap:wrap"><b>Tổng cắt: ${money(total)} · ${chosen.length} quán</b><span class="row" style="gap:8px"><button class="btn" data-cutapply ${cut.busy || !chosen.length ? 'disabled' : ''}>${cut.busy ? 'Đang cắt…' : '✂️ Áp dụng'}</button><button class="btn o" data-cutclose>Hủy</button></span></div></div>`;
   };
   /* Ví nhà bán hàng: số dư = tổng phần Admin tài trợ giảm giá (platformOff) của đơn đã giao từ mốc SPONSOR_WALLET_FROM (Google Sheet) − tiền đã rút/đang chờ rút */
-  const shopWalletView = () => {
+  /* Tính số dư ví từng quán (dùng chung cho bảng Ví quán và cho việc khóa quán khi ví thấp) */
+  const walletCalc = () => {
     const payouts = allPayouts.filter(p => p.kind === 'shop'), by = new Map();
     (revRows || []).forEach(o => { const c = walletCredit(o); if (!(c > 0) || !o.shopId) return; const r = by.get(o.shopId) || { id:o.shopId, earned:0, n:0 }; r.earned += c; r.n++; by.set(o.shopId, r); });
     payouts.forEach(p => { if (p.shopId && !by.has(p.shopId)) by.set(p.shopId, { id:p.shopId, earned:0, n:0 }); });
@@ -310,6 +335,12 @@ export const panel = { key:'admin', title:'Quản trị', roles:['admin'], rende
     shops.forEach(x => { if (x.id && !by.has(x.id) && !String(x.id).startsWith('svc-') && x.sector !== 'fashion' && x.sector !== 'service') by.set(x.id, { id:x.id, earned:0, n:0 }); });   // mọi quán đều hiện để Admin cộng/trừ được
     const sum = (id, st) => payouts.filter(p => p.shopId === id && p.status === st).reduce((a, p) => a + Number(p.amount || 0), 0);
     const rows = [...by.values()].map(r => { const paid = sum(r.id, 'paid'), pend = sum(r.id, 'pending'), adj = adjOf(adjs, r.id), comm = commBy.get(r.id) || 0; return { ...r, adj, comm, paid, pend, bal:r.earned + adj - comm - paid - pend }; }).sort((a, b) => b.bal - a.bal || shopName(a.id).localeCompare(shopName(b.id), 'vi'));
+    return { payouts, by, commBy, sum, rows };
+  };
+  const lockMark = id => { const x = shops.find(y => y.id === id); return !x ? '' : x.walletFree === true ? '<span class="badge info">Miễn khóa</span>' : x.walletLock === true ? '<span class="badge bad">🔒 Đã khóa</span>' : '<span class="badge ok">Bình thường</span>'; };
+  const lockBtn = id => { const x = shops.find(y => y.id === id); return !x || !(Number(settings.walletMin) > 0) ? '' : `<button class="btn sm o" data-wlfree="${esc(id)}" title="${x.walletFree === true ? 'Bỏ miễn khóa' : 'Miễn khóa cho quán này'}">${x.walletFree === true ? '↩' : '⭐'}</button>`; };
+  const shopWalletView = () => {
+    const { payouts, by, commBy, sum, rows } = walletCalc();
     const earnedOf = id => (by.get(id) || { earned:0 }).earned + adjOf(adjs, id) - (commBy.get(id) || 0), paidOf = id => sum(id, 'paid');
     const ts = p => (p.createdAt && p.createdAt.seconds) || 0;
     const pend = payouts.filter(p => p.status === 'pending').sort((a, b) => ts(a) - ts(b)), done = payouts.filter(p => p.status !== 'pending').sort((a, b) => ts(b) - ts(a)).slice(0, 30);
@@ -317,10 +348,10 @@ export const panel = { key:'admin', title:'Quản trị', roles:['admin'], rende
     return `<div class="section-heading"><h2>Ví quán</h2><p>Số dư = tiền bạn tài trợ giảm giá + phần bạn <b>cộng / trừ</b> thủ công (hoặc cắt % hàng loạt) − tiền đã rút. Quán được bạn tài trợ giảm giá: khách trả ít hơn, quán vẫn nhận đủ tiền món, phần giảm được cộng vào ví quán khi đơn giao xong. Quán nhập tài khoản ngân hàng (hệ thống đã kiểm tra tên chủ TK) rồi gửi yêu cầu rút; bạn chuyển khoản và bấm xác nhận. Số liệu lấy từ Google Sheet (đơn vừa giao có thể chậm ~1 phút).</p></div>
       <div class="card row sb" style="gap:8px"><span class="muted">${revBusy ? 'Đang tải dữ liệu từ Google Sheet…' : revErr ? `<span style="color:var(--red)">${esc(revErr)}</span>` : revRows ? 'Đã tải dữ liệu đơn đã giao' : 'Chưa tải dữ liệu'}</span><button class="btn sm o" data-revreload>Tải lại</button></div>
       <div class="stat revenue-stats"><div class="card"><span class="metric-icon">👛</span><span class="muted">Tổng số dư các ví quán</span><b>${money(totalBal)}</b></div><div class="card"><span class="metric-icon">⏳</span><span class="muted">Yêu cầu chờ chuyển</span><b>${money(pend.reduce((a, p) => a + Number(p.amount || 0), 0))}</b></div></div>
-      ${commCard()}${waForm()}${cutCard()}
+      ${lockCard()}${commCard()}${waForm()}${cutCard()}
       <div class="card"><h3>Quán đang được tài trợ</h3>${sponsored.length ? sponsored.map(x => `<div class="row sb" style="padding:4px 0"><span>${esc(x.name)}</span><b>${Number(x.sponsorPct)}%</b></div>`).join('') : '<div class="muted">Chưa quán nào. Vào tab Cửa hàng → Sửa → nhập “Tài trợ giảm giá (%)”.</div>'}</div>
       <div class="card"><h3>Yêu cầu rút tiền đang chờ</h3>${pend.length ? pend.map(p => { const over = Number(p.amount) > earnedOf(p.shopId) - paidOf(p.shopId); return `<div class="card" style="margin:8px 0 0;${over ? 'background:#fff7ed' : ''}"><div class="row sb"><span><b>${esc(p.name || shopName(p.shopId))}</b> · ${esc(p.phone || '')}<br><span class="muted">${esc(fmtTime(p.createdAt))}</span></span><b style="font-size:18px">${money(p.amount)}</b></div><div style="margin:6px 0">🏦 ${esc(p.bankName || '')} · <b>${esc(p.bankAccount || '')}</b> · ${esc(p.bankHolder || '')} <span class="badge ok">✓ Đã xác minh tên</span></div>${over ? '<div style="color:var(--red);font-weight:600;margin-bottom:6px">⚠ Vượt số dư tính được từ Sheet – hãy kiểm tra trước khi chuyển</div>' : ''}<div class="row"><button class="btn sm" data-payok="${p.id}">Đã chuyển khoản</button><button class="btn sm r" data-payno="${p.id}">Từ chối</button></div></div>`; }).join('') : '<div class="muted">Không có yêu cầu nào</div>'}</div>
-      <div class="card"><div class="row sb" style="gap:8px;flex-wrap:wrap"><h3 style="margin:0">Số dư từng quán</h3><span class="row" style="gap:6px"><button class="btn sm" data-waopen="">➕➖ Cộng / trừ ví</button><button class="btn sm o" data-cutopen>✂️ Cắt % hàng loạt</button></span></div><div class="table-scroll" style="margin-top:8px"><table><thead><tr><th>Quán</th><th>Đơn</th><th>Tài trợ</th><th>Admin ±</th><th>Chiết khấu</th><th>Đã chuyển</th><th>Đang chờ</th><th>Số dư</th><th></th></tr></thead><tbody>${rows.map(r => `<tr><td><b>${esc(shopName(r.id))}</b></td><td>${r.n}</td><td>${money(r.earned)}</td><td style="color:${r.adj < 0 ? 'var(--red)' : r.adj > 0 ? 'var(--g)' : 'inherit'}">${r.adj > 0 ? '+' : ''}${money(r.adj)}</td><td style="color:var(--red)">${r.comm ? '−' : ''}${money(r.comm)}</td><td>${money(r.paid)}</td><td>${money(r.pend)}</td><td><b style="${r.bal < 0 ? 'color:var(--red)' : ''}">${money(r.bal)}</b></td><td><button class="btn sm o" data-waopen="${esc(r.id)}">±</button></td></tr>`).join('') || '<tr><td colspan="9" class="muted">Chưa có dữ liệu</td></tr>'}</tbody></table></div></div>
+      <div class="card"><div class="row sb" style="gap:8px;flex-wrap:wrap"><h3 style="margin:0">Số dư từng quán</h3><span class="row" style="gap:6px"><button class="btn sm" data-waopen="">➕➖ Cộng / trừ ví</button><button class="btn sm o" data-cutopen>✂️ Cắt % hàng loạt</button></span></div><div class="table-scroll" style="margin-top:8px"><table><thead><tr><th>Quán</th><th>Đơn</th><th>Tài trợ</th><th>Admin ±</th><th>Chiết khấu</th><th>Đã chuyển</th><th>Đang chờ</th><th>Số dư</th><th>Trạng thái</th><th></th></tr></thead><tbody>${rows.map(r => `<tr><td><b>${esc(shopName(r.id))}</b></td><td>${r.n}</td><td>${money(r.earned)}</td><td style="color:${r.adj < 0 ? 'var(--red)' : r.adj > 0 ? 'var(--g)' : 'inherit'}">${r.adj > 0 ? '+' : ''}${money(r.adj)}</td><td style="color:var(--red)">${r.comm ? '−' : ''}${money(r.comm)}</td><td>${money(r.paid)}</td><td>${money(r.pend)}</td><td><b style="${r.bal < 0 ? 'color:var(--red)' : ''}">${money(r.bal)}</b></td><td>${lockMark(r.id)}</td><td><div class="row" style="gap:4px"><button class="btn sm o" data-waopen="${esc(r.id)}">±</button>${lockBtn(r.id)}</div></td></tr>`).join('') || '<tr><td colspan="10" class="muted">Chưa có dữ liệu</td></tr>'}</tbody></table></div></div>
       <div class="card"><h3>Lịch sử cộng / trừ / cắt %</h3>${adjs.length ? [...adjs].sort((a, b) => (b.createdMs || 0) - (a.createdMs || 0)).slice(0, 40).map(a => `<div class="row sb" style="padding:6px 0;border-top:1px solid #eef0f2;gap:8px"><span><b>${esc(shopName(a.shopId))}</b> ${a.kind === 'cut' ? `<span class="badge warn">Cắt ${esc(String(a.pct))}%</span>` : ''}<br><span class="muted">${esc(fmtTime(a.createdMs))}${a.kind === 'cut' ? ` · ${esc(a.from || '')} → ${esc(a.to || '')} · ${Number(a.orders) || 0} đơn` : ''}${a.note ? ' · ' + esc(a.note) : ''}</span></span><span class="row" style="gap:8px"><b style="color:${a.amount < 0 ? 'var(--red)' : 'var(--g)'}">${a.amount > 0 ? '+' : ''}${money(a.amount)}</b><button class="btn sm r" data-wadel="${esc(a.id)}">Xóa</button></span></div>`).join('') : '<div class="muted">Chưa có lần cộng / trừ nào</div>'}</div>
       <div class="card"><h3>Lịch sử đã xử lý</h3>${done.length ? done.map(p => `<div class="row sb" style="padding:6px 0;border-top:1px solid #eef0f2"><span><b>${esc(p.name || shopName(p.shopId))}</b> · ${money(p.amount)}<br><span class="muted">${esc(fmtTime(p.createdAt))} · ${esc(p.bankName || '')} ${esc(p.bankAccount || '')}</span></span><span class="badge">${p.status === 'paid' ? 'Đã chuyển khoản' : 'Từ chối'}</span></div>`).join('') : '<div class="muted">Chưa có</div>'}</div>`;
   };
@@ -438,6 +469,7 @@ export const panel = { key:'admin', title:'Quản trị', roles:['admin'], rende
     try { revRows = await fb.sheetDoneOrders(); revAt = Date.now(); syncSold(); } catch (e) { revErr = fb.errMsg(e); }
     await pc;
     revBusy = false; if (tab === 'revenue' || tab === 'shopwallet' || tab === 'wallet') draw();
+    autoLock();
   };
   /* sửa bản đã tải từ Sheet ngay trên màn hình (đơn realtime tự cập nhật qua Firestore) */
   const patchLocal = (id, patch) => { const h = hist.find(o => o.id === id); if (h) { Object.assign(h, patch); mergeOrders(); draw(); } };
@@ -449,9 +481,9 @@ export const panel = { key:'admin', title:'Quản trị', roles:['admin'], rende
   track(fb.watchClaimedShipCalls((l, e) => { claimedCalls = e ? [] : l; if (tab === 'shipcalls') draw(); }));
   track(fb.watchNewShipCalls((l, e) => { shipCalls = l.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0)); shipCalls.forEach(c => { const k = fb.shipPhoneKey(c.customerPhone); if (k in savedLoc) return; savedLoc[k] = null; fb.getShipCustomer(c.customerPhone).then(d => { if (!d) return; savedLoc[k] = d; if (sf && sf.id === c.id && !sf.link.trim()) { sfInit(c); draw(); return; } if (tab === 'shipcalls' && !document.activeElement?.closest?.('input,textarea,select')) draw(); }).catch(e => { console.warn('Không đọc được vị trí khách đã lưu', e); delete savedLoc[k]; }); }); if (sf && !shipCalls.some(c => c.id === sf.id)) sf = null; if (!document.activeElement?.closest?.('input,textarea,select')) draw(); }));
   track(fb.watchPromos(l => { promos = l; if (tab === 'promos') draw(); }));
-  track(fb.watchPayouts(l => { allPayouts = l; draw(); }));
-  track(fb.watchAllWalletAdj(l => { adjs = l; if (tab === 'shopwallet') draw(); }));
-  track(fb.watchSettings(s => { settings = s; if (tab === 'settings' || (tab === 'shopwallet' && !cm)) draw(); }));
+  track(fb.watchPayouts(l => { allPayouts = l; draw(); autoLock(); }));
+  track(fb.watchAllWalletAdj(l => { adjs = l; if (tab === 'shopwallet') draw(); autoLock(); }));
+  track(fb.watchSettings(s => { settings = s; if (tab === 'settings' || (tab === 'shopwallet' && !cm && !wl)) draw(); if (Number(s.walletMin) > 0 && !revRows && !revBusy) loadRev(false); else autoLock(); }));
   /* Đếm số đơn đã giao của từng quán và lưu vào quán (trường sold) để khách thấy mục “Bán chạy”. Chạy khi Admin mở trang quản lý. */
   let soldT; const syncSold = () => { clearTimeout(soldT); soldT = setTimeout(() => {
     if (!shops.length || !revRows) return; const cnt = {};
@@ -651,6 +683,24 @@ export const panel = { key:'admin', title:'Quản trị', roles:['admin'], rende
         const min = +v('p-min') || 0, what = pct ? 'Giảm ' + p + '%' + (mx ? ' (tối đa ' + money(mx) + ')' : '') : 'Giảm ' + money(off), desc = v('p-desc') || (ship ? (full ? 'Miễn phí vận chuyển' : what + ' phí vận chuyển') : what) + (min ? ' cho đơn từ ' + money(min) : '');
         await fb.savePromo(null, { code:v('p-code').toUpperCase(), desc, type:ship ? 'ship' : 'discount', ...(ship && full ? { full:true } : {}), ...(pct ? { mode:'pct', pct:p, max:mx } : {}), off:pct ? 0 : off, min, active:true }); toast('Đã thêm voucher');
       }
+      else if (g('[data-wlopen]')) { wl = { min:String(Number(settings.walletMin) || 50000), busy:false }; draw(); }
+      else if (g('[data-wlclose]')) { wl = null; draw(); }
+      else if (g('[data-wlpreset]')) { wl.min = g('[data-wlpreset]').dataset.wlpreset; draw(); }
+      else if (g('[data-wlsync]')) { if (!revRows) return toast('Chưa tải dữ liệu đơn, hãy bấm Tải lại'); const n = await syncLocks(Number(settings.walletMin) || 0); if (!n) toast('Mọi quán đã đúng trạng thái'); draw(); }
+      else if (g('[data-wlsave]')) {
+        if (!wl || wl.busy) return; const min = Math.max(0, Math.round(Number(wl.min) || 0));
+        if (min > 5000000) return toast('Mức quá lớn, kiểm tra lại');
+        if (min > 0) {
+          if (!revRows) return toast('Chưa tải dữ liệu đơn để tính số dư, hãy bấm Tải lại rồi thử lại');
+          const bal = new Map(walletCalc().rows.map(r => [r.id, r.bal])), will = shops.filter(x => lockEligible(x) && x.walletFree !== true && (bal.get(x.id) || 0) < min);
+          if (!confirm(`Bật khóa khi ví dưới ${money(min)}?\n\n${will.length} quán sẽ bị ẨN khỏi trang chủ và KHÓA trang bán hàng${will.length ? ':\n' + will.slice(0, 12).map(x => '• ' + (x.name || x.id) + ' (' + money(bal.get(x.id) || 0) + ')').join('\n') + (will.length > 12 ? '\n…' : '') : ''}\n\nQuán nạp thêm tiền (bạn bấm Cộng ví) thì tự được mở lại.`)) return;
+        } else if (!confirm('Tắt chế độ khóa? Tất cả quán đang bị khóa sẽ được mở lại.')) return;
+        wl.busy = true; draw();
+        try { await fb.saveSettings({ walletMin:min }); settings.walletMin = min; const n = await syncLocks(min, true); toast(min > 0 ? `Đã bật khóa khi ví dưới ${money(min)} · cập nhật ${n} quán` : `Đã tắt khóa · mở lại ${n} quán`); wl = null; }
+        catch (er) { toast(fb.errMsg(er)); if (wl) wl.busy = false; }
+        draw();
+      }
+      else if (g('[data-wlfree]')) { const x = shops.find(y => y.id === g('[data-wlfree]').dataset.wlfree); if (x) { const free = x.walletFree !== true; if (confirm(free ? `Miễn khóa cho “${x.name}”? Quán sẽ luôn hiện và bán được dù ví thấp.` : `Bỏ miễn khóa cho “${x.name}”?`)) { await fb.patchShop(x.id, { walletFree:free, ...(free ? { walletLock:false } : {}) }); if (!free) autoLock(); toast(free ? 'Đã miễn khóa' : 'Đã bỏ miễn khóa'); } } }
       else if (g('[data-cmopen]')) { const n = new Date(), c = commissionRate(settings.commissionHist, Date.now()); cm = { pct:String(c || ''), from:dkey(n), busy:false }; draw(); }
       else if (g('[data-cmclose]')) { cm = null; draw(); }
       else if (g('[data-cmsave]')) {
@@ -807,6 +857,7 @@ export const panel = { key:'admin', title:'Quản trị', roles:['admin'], rende
   });
   root.addEventListener('input', e => {
     const id = e.target.id || '';
+    if (wl && id === 'wl-min') wl.min = e.target.value;
     if (cm && id.startsWith('cm-')) { const k = { 'cm-pct':'pct', 'cm-from':'from' }[id]; if (k) cm[k] = e.target.value; }
     if (wa && id.startsWith('wa-')) { const k = { 'wa-shop':'shopId', 'wa-sign':'sign', 'wa-amt':'amt', 'wa-note':'note' }[id]; if (k) wa[k] = e.target.value; }
     if (cut && id.startsWith('cut-')) { const k = { 'cut-pct':'pct', 'cut-from':'from', 'cut-to':'to', 'cut-note':'note' }[id]; if (k) cut[k] = e.target.value; }

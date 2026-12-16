@@ -11,7 +11,7 @@ export const panel = { key:'seller', title:'Nhà bán hàng', roles:['seller', '
   const PST = { pending:['Chờ Admin chuyển', 'bankwait'], paid:['Đã chuyển khoản', 'bank'], rejected:['Bị từ chối (đã hoàn lại ví)', ''] };
   const MIN_PAYOUT = 200000;   // quán rút tối thiểu 200.000đ (Rules cũng chặn)
   const myPay = () => payouts.filter(p => p.kind === 'shop');
-  const walletInfo = () => { const earned = orders.reduce((a, o) => a + walletCredit(o), 0), adj = adjOf(adjs, me.shopId), comm = orders.reduce((a, o) => a + commissionOf(o, settings.commissionHist), 0), used = myPay().filter(p => p.status !== 'rejected').reduce((a, p) => a + Number(p.amount || 0), 0); return { earned, adj, comm, used, bal:Math.max(0, earned + adj - comm - used) }; };   // adj = Admin cộng (+) / trừ (−) / cắt % (walletAdj)
+  const walletInfo = () => { const earned = orders.reduce((a, o) => a + walletCredit(o), 0), adj = adjOf(adjs, me.shopId), comm = orders.reduce((a, o) => a + commissionOf(o, settings.commissionHist), 0), used = myPay().filter(p => p.status !== 'rejected').reduce((a, p) => a + Number(p.amount || 0), 0); return { earned, adj, comm, used, raw:earned + adj - comm - used, bal:Math.max(0, earned + adj - comm - used) }; };   // adj = Admin cộng (+) / trừ (−) / cắt % (walletAdj)
   function walletTab() {
     const w = walletInfo(), pct = Number(shop.sponsorPct) || 0;
     const cr = orders.filter(o => walletCredit(o) > 0).sort(newestFirst).slice(0, 40), ps = [...myPay()].sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)).slice(0, 20);
@@ -112,7 +112,19 @@ export const panel = { key:'seller', title:'Nhà bán hàng', roles:['seller', '
       <p class="muted" style="margin-top:12px">Phí giao hàng do Admin quy định: <b>${money(shop.shipFee ?? 15000)}</b>${shop.freeShipMin ? `, ${shop.freeShipAll ? 'miễn phí giao hàng' : 'miễn phí ship cơ bản'} cho đơn từ ${money(shop.freeShipMin)}` : ''}. Cần đổi, vui lòng liên hệ Admin.</p>
       <button class="btn" style="margin-top:14px" data-saveshop>Lưu cửa hàng</button></div>`;
   }
+  /* Quán bị khóa vì số dư ví dưới mức Admin đặt (settings/app.walletMin; shops/{id}.walletLock do Admin cập nhật): ẩn khỏi trang chủ, không nhận đơn, chỉ còn trang này để xem ví và nạp thêm */
+  function lockedHtml() {
+    const w = walletInfo(), min = Number(settings.walletMin) || 0, need = Math.max(0, min - w.raw), bin = String(settings.bankBin || '').replace(/\D/g, ''), acc = String(settings.bankAccount || '').replace(/\s/g, ''), memo = 'NAP VI ' + me.shopId;
+    const hot = String(settings.hotline || '').replace(/\s/g, ''), zl = String(settings.zalo || '').replace(/\D/g, '').replace(/^0/, '84');
+    const qr = bin && acc ? `https://img.vietqr.io/image/${encodeURIComponent(bin)}-${encodeURIComponent(acc)}-compact2.png?${need > 0 ? 'amount=' + Math.ceil(need / 1000) * 1000 + '&' : ''}addInfo=${encodeURIComponent(memo)}&accountName=${encodeURIComponent(settings.bankHolder || '')}` : '';
+    return `<div class="card" style="border:2px solid var(--red);background:#fff1f0"><h3 style="color:var(--red)">🔒 Cửa hàng đang bị khóa – cần nạp ví</h3>
+      <p>Số dư ví của quán là <b>${money(w.raw)}</b>, thấp hơn mức tối thiểu <b>${money(min)}</b>. Quán đang <b>bị ẩn khỏi trang chủ</b>, khách không đặt được và các chức năng bán hàng tạm khóa.</p>
+      <p>Vui lòng <b>nạp thêm tối thiểu ${money(need)}</b> vào ví. Admin xác nhận xong, quán sẽ tự được mở lại.</p>
+      ${acc ? `<div class="card" style="margin:10px 0"><b>Chuyển khoản nạp ví</b><div style="margin:6px 0">🏦 ${esc(settings.bankName || '')} · <b>${esc(acc)}</b><br>Chủ tài khoản: <b>${esc(settings.bankHolder || '')}</b><br>Nội dung: <b>${esc(memo)}</b></div>${qr ? `<img src="${qr}" alt="QR nạp ví" style="width:100%;max-width:260px;border-radius:12px;border:1px solid var(--line)" onerror="this.style.display='none'">` : ''}</div>` : '<p class="muted">Hãy liên hệ Admin để được hướng dẫn nạp ví.</p>'}
+      <div class="row" style="gap:8px;flex-wrap:wrap">${hot ? `<a class="btn" href="tel:${esc(hot)}">📞 Gọi Admin</a>` : ''}${zl ? `<a class="btn o" href="https://zalo.me/${esc(zl)}" target="_blank" rel="noopener">💬 Nhắn Zalo Admin</a>` : ''}</div></div>`;
+  }
   function draw() {
+    if (shop && shop.walletLock === true && me.role !== 'admin' && shop.sector !== 'fashion') { root.innerHTML = `${navHtml([['wallet', 'wallet', 'Ví']], 'wallet')}<main>${lockedHtml()}${walletTab()}</main>`; return; }
     const pend = orders.filter(o => o.status === 'pending').length, fashion = !!shop && shop.sector === 'fashion', nShip = shipCalls.filter(c => c.status === 'new').length, nCs = consults.filter(c => c.status === 'new').length;
     if (fashion && ['orders', 'revenue', 'wallet'].includes(tab)) tab = 'consult';   // cửa hàng thời trang không giao hàng / thanh toán trên web
     const items = fashion ? [['consult', 'orders', 'Tư vấn', nCs || ''], ['ship', 'ship', 'Gọi ship', nShip || ''], ['menu', 'menu', 'Sản phẩm'], ['shop', 'shop', 'Cửa hàng']]

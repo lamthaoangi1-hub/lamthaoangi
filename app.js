@@ -1947,7 +1947,7 @@
   }
   /* Lưu danh sách quán lần trước trong máy khách: vào web là hiện quán ngay, dữ liệu mới từ Firebase về sau sẽ tự cập nhật đè lên (cũng giúp web vẫn hiện quán khi Firestore tạm hết hạn mức) */
   let CACHED = [];
-  const sortShops = l => l.map(mapShop).sort((a, b) => (b.open !== false) - (a.open !== false) || a.order - b.order || a.name.localeCompare(b.name, 'vi'));
+  const sortShops = l => l.filter(x => x.walletLock !== true).map(mapShop).sort((a, b) => (b.open !== false) - (a.open !== false) || a.order - b.order || a.name.localeCompare(b.name, 'vi'));
   const saveShopsCache = l => { try { store.set('shopsCache', l.map(d => { const c = { ...d }; if (c.createdAt && c.createdAt.toDate) c._cr = c.createdAt.toDate().getTime(); delete c.createdAt; return c; })); } catch (e) {} };
   function prepareLive() {
     try { const c = store.get('shopsCache', []); if (Array.isArray(c) && c.length) { CACHED = c; } } catch (e) {}

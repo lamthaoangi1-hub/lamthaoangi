@@ -22,3 +22,13 @@ File đổi: admin.js, seller.js, fb.js, revenue.js (+ đổi số phiên bản 
 - Lưu lịch sử các mốc % (có nút Xóa mốc). Lưu ở `settings/app.commissionHist`, **không cần sửa Firestore Rules / Apps Script**.
 - Bảng số dư có thêm cột **Chiết khấu**; tab Ví của quán có thẻ "Chiết khấu đơn hàng (x%)".
 - Lưu ý: tính năng "✂️ Cắt % hàng loạt" làm trước đó là cắt thủ công một lần theo kỳ; đã dùng chiết khấu tự động thì đừng cắt thủ công cùng kỳ để khỏi trừ hai lần.
+
+---
+## Bổ sung: Khóa quán khi ví thấp
+- Admin → 🏪 Ví quán → thẻ **🔒 Khóa quán khi ví thấp** → ✏️ Chỉnh sửa: chọn mức **30.000đ / 40.000đ / 50.000đ** (hoặc nhập mức khác, hoặc Tắt khóa). Có danh sách quán sẽ bị khóa để xác nhận trước khi bật.
+- Quán có số dư ví dưới mức → `shops/{id}.walletLock = true`: **ẩn khỏi trang chủ**, **không nhận đơn mới** (chặn cả ở Firestore Rules), trang bán hàng chỉ còn màn hình khóa + hướng dẫn nạp ví (STK + mã QR từ Admin → Liên hệ, hotline/Zalo Admin).
+- Quán nạp tiền → Admin bấm **±** để Cộng ví → quán tự được mở lại (cập nhật khi trang Admin đang mở).
+- Mỗi quán có cột **Trạng thái** và nút ⭐ **Miễn khóa** (quán luôn hiện dù ví thấp). Nút 🔄 Cập nhật ngay để tính lại tất cả.
+- Lưu ý: hệ thống không có máy chủ, việc khóa/mở được tính khi **trang Admin đang mở** (tự cập nhật mỗi khi có đơn/cộng ví/rút tiền mới và khi tải dữ liệu). Nên bật nhiều quán thì cần Admin mở trang quản lý thường xuyên, hoặc bấm Cập nhật ngay.
+- Bật khóa sẽ khóa NGAY mọi quán đang có ví dưới mức (kể cả ví 0đ) – xem danh sách trong hộp xác nhận.
+- Đưa lên: dán `firestore.rules` mới → Publish; chép đè source GitHub; Ctrl+F5.
