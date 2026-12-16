@@ -409,3 +409,9 @@ export const setPayout = (id, patch) => updateDoc(doc(db, 'payouts', id), patch)
 export const watchMyBank = (uid, cb) => onSnapshot(doc(db, 'sellerBanks', uid), s => cb(s.exists() ? s.data() : null), () => cb(null));
 export const saveSellerBank = (uid, shopId, bin, bankName, account, holder) => setDoc(doc(db, 'sellerBanks', uid), { uid, shopId, bankBin:String(bin), bankName, bankAccount:String(account), bankHolder:String(holder).toUpperCase().slice(0, 60), updatedAt:serverTimestamp() });   // Rules chỉ cho TẠO 1 lần; quán không sửa/xóa được, chỉ Admin
 export const requestShopPayout = d => addDoc(collection(db, 'payouts'), { kind:'shop', shopId:d.shopId, uid:d.uid, name:d.name, phone:d.phone, amount:d.amount, bankName:d.bankName, bankAccount:d.bankAccount, bankHolder:d.bankHolder, status:'pending', createdAt:serverTimestamp() });
+/* ---- Sổ cộng/trừ ví quán (walletAdj/{id} = { shopId, amount (+ cộng, − trừ), note, kind: 'manual' | 'cut', createdMs, by, ... }). Chỉ Admin ghi; quán chỉ xem của mình. 'cut' = cắt % đơn hàng hàng loạt, id cố định theo quán + kỳ nên bấm lại không bị trừ đôi ---- */
+export const watchAllWalletAdj = cb => watch(collection(db, 'walletAdj'), cb);
+export const watchShopWalletAdj = (shopId, cb) => watch(query(collection(db, 'walletAdj'), where('shopId', '==', shopId)), cb);
+export const addWalletAdj = d => addDoc(collection(db, 'walletAdj'), { ...d, createdAt:serverTimestamp(), createdMs:Date.now() });
+export const setWalletAdj = (id, d) => setDoc(doc(db, 'walletAdj', id), { ...d, createdAt:serverTimestamp(), createdMs:Date.now() });
+export const removeWalletAdj = id => deleteDoc(doc(db, 'walletAdj', id));
