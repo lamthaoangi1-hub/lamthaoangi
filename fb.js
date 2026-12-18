@@ -124,7 +124,15 @@ export async function notifyNewOrder(orderId, orderData) {
     await new Promise(r => setTimeout(r, 3000));
   }
 }
+/* Thưởng mỗi đơn cho shipper (Admin bật/tắt + chỉnh số tiền ở settings/app: bonusOn, bonusAmount). Khi đơn / yêu cầu Gọi ship được hoàn thành, số thưởng đang áp dụng được GHI CỐ ĐỊNH vào chính đơn (shipBonus) → đổi mức thưởng sau này không làm đổi các đơn cũ. Luật Firestore kiểm tra số này phải đúng bằng mức đang cài. */
+export async function bonusNow() {
+  try { const s = await getDoc(doc(db, 'settings', 'app')), d = s.exists() ? s.data() : {}, a = Math.round(Number(d.bonusAmount) || 0); return d.bonusOn === true && a > 0 ? Math.min(a, 100000) : 0; } catch (e) { return 0; }
+}
 export async function patchOrder(id, patch) {
+  if (patch && patch.status === 'done' && patch.shipBonus === undefined) {
+    const b = await bonusNow();
+    if (b > 0) { try { const od = (await getDoc(doc(db, 'orders', id))).data() || {}; if (od.shipperUid && od.shipBonus == null) patch = { ...patch, shipBonus:b }; } catch (e) {} }
+  }
   await updateDoc(doc(db, 'orders', id), { ...patch, updatedAt:serverTimestamp() });
   if (patch && patch.status) notifyStatus(id);   // đổi trạng thái → báo về máy khách + cập nhật Google Sheet (chạy nền, không chặn thao tác)
   else sheetCall('syncOrder', { orderId:id });   // đổi thanh toán / khách báo đã chuyển khoản → cập nhật Google Sheet
@@ -248,11 +256,13 @@ export const createShipCall = async d => {
 export const watchShopShipCalls = (shopId, cb) => watch(query(collection(db, 'shipCalls'), where('shopId', '==', shopId), limit(30)), cb);
 export const watchNewShipCalls = cb => watch(query(collection(db, 'shipCalls'), where('status', '==', 'new')), cb);
 export const patchShipCall = async (id, patch) => {
+  if (patch && patch.status === 'done' && patch.shipBonus === undefined) { const b = await bonusNow(); if (b > 0) patch = { ...patch, shipBonus:b }; }   // Gọi ship hoàn thành thẳng (không qua đơn) → thưởng ghi vào yêu cầu
   await updateDoc(doc(db, 'shipCalls', id), { ...patch, updatedAt:Date.now() });
   sheetCall('syncShipCall', { callId:id });   // đổi trạng thái (đã tạo đơn / hoàn thành / hủy) → cập nhật Google Sheet
 };
 /* Shipper: yêu cầu Gọi ship của quán hiện thẳng cho mọi shipper (watchNewShipCalls = status new). Bấm Nhận → claimed (luật chỉ cho nhận khi còn 'new' nên chỉ 1 người nhận được), rồi tự xin vị trí khách */
 export const watchMyShipCalls = (uid, cb) => watch(query(collection(db, 'shipCalls'), where('shipperUid', '==', uid), where('status', '==', 'claimed')), cb);
+export const watchMyDoneShipCalls = (uid, cb) => watch(query(collection(db, 'shipCalls'), where('shipperUid', '==', uid), where('status', '==', 'done')), cb);   // ví shipper: các Gọi ship đã hoàn thành (để cộng thưởng)
 export const watchClaimedShipCalls = cb => watch(query(collection(db, 'shipCalls'), where('status', '==', 'claimed')), cb);   // Admin: yêu cầu đã có tài xế nhận, đang giao
 export const claimShipCall = (id, me) => patchShipCall(id, { status:'claimed', shipperUid:me.uid, shipperName:me.name || '', shipperPhone:me.phone || '', claimedAt:Date.now() });
 export const releaseShipCall = id => patchShipCall(id, { status:'new', shipperUid:deleteField(), shipperName:deleteField(), shipperPhone:deleteField(), claimedAt:deleteField() });

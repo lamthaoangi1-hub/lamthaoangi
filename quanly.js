@@ -1,6 +1,6 @@
 import { startPortal } from './panel.js?v=20261218a';
-import { panel as admin } from './admin.js?v=20261218a';
+import { panel as admin } from './admin.js?v=20261218b';
 import { panel as seller } from './seller.js?v=20261216b';
-import { panel as shipper } from './shipper.js?v=20261218a';
+import { panel as shipper } from './shipper.js?v=20261218b';
 
 startPortal([admin, seller, shipper]);

@@ -238,8 +238,9 @@ export const panel = { key:'admin', title:'Quản trị', roles:['admin', 'subad
 
   /* Ví tài xế: số dư = tổng phần ship Admin chịu (adminShip + voucher ship) của đơn đã giao (Google Sheet) − tiền đã rút/đang chờ rút */
   const walletView = () => {
-    const payouts = allPayouts.filter(p => p.kind !== 'shop'), cr = o => Number(o.adminShip || 0) + Number(o.shipVoucherOff || 0), by = new Map();
+    const payouts = allPayouts.filter(p => p.kind !== 'shop'), cr = o => Number(o.adminShip || 0) + Number(o.shipVoucherOff || 0) + Number(o.shipBonus || 0), by = new Map();
     (revRows || []).forEach(o => { const c = cr(o); if (!(c > 0) || !o.shipperUid) return; const r = by.get(o.shipperUid) || { uid:o.shipperUid, name:'', earned:0, n:0 }; r.earned += c; r.n++; if (o.shipperName) r.name = o.shipperName; by.set(o.shipperUid, r); });
+    (revCalls || []).forEach(c => { const b = Number(c.shipBonus || 0); if (!(b > 0) || c.status !== 'done' || c.orderId || !c.shipperUid) return; const r = by.get(c.shipperUid) || { uid:c.shipperUid, name:'', earned:0, n:0 }; r.earned += b; r.n++; if (c.shipperName && !r.name) r.name = c.shipperName; by.set(c.shipperUid, r); });   // Gọi ship hoàn thành thẳng: thưởng nằm ở yêu cầu
     payouts.forEach(p => { if (!by.has(p.uid)) by.set(p.uid, { uid:p.uid, name:p.name || '', earned:0, n:0 }); });
     const sum = (uid, st) => payouts.filter(p => p.uid === uid && p.status === st).reduce((a, p) => a + Number(p.amount || 0), 0);
     const rows = [...by.values()].map(r => { const paid = sum(r.uid, 'paid'), pend = sum(r.uid, 'pending'); return { ...r, paid, pend, bal:r.earned - paid - pend }; }).sort((a, b) => b.bal - a.bal);
@@ -247,7 +248,7 @@ export const panel = { key:'admin', title:'Quản trị', roles:['admin', 'subad
     const ts = p => (p.createdAt && p.createdAt.seconds) || 0;
     const pend = payouts.filter(p => p.status === 'pending').sort((a, b) => ts(a) - ts(b)), done = payouts.filter(p => p.status !== 'pending').sort((a, b) => ts(b) - ts(a)).slice(0, 30);
     const totalBal = rows.reduce((a, r) => a + Math.max(0, r.bal), 0);
-    return `<div class="section-heading"><h2>Ví tài xế</h2><p>Phần phí ship do Lâm Thao Ăn Gì chịu (freeship quán, voucher ship) được cộng vào ví tài xế khi đơn giao xong. Tài xế gửi yêu cầu rút, bạn chuyển khoản rồi bấm xác nhận. Số liệu lấy từ Google Sheet (đơn vừa giao có thể chậm ~1 phút).</p></div>
+    return `<div class="section-heading"><h2>Ví tài xế</h2><p>Phần phí ship do Lâm Thao Ăn Gì chịu (freeship quán, voucher ship) và tiền thưởng mỗi đơn (bật ở tab Liên hệ) được cộng vào ví tài xế khi đơn giao xong. Tài xế gửi yêu cầu rút, bạn chuyển khoản rồi bấm xác nhận. Số liệu lấy từ Google Sheet (đơn vừa giao có thể chậm ~1 phút).</p></div>
       <div class="card row sb" style="gap:8px"><span class="muted">${revBusy ? 'Đang tải dữ liệu từ Google Sheet…' : revErr ? `<span style="color:var(--red)">${esc(revErr)}</span>` : revRows ? 'Đã tải dữ liệu đơn đã giao' : 'Chưa tải dữ liệu'}</span><button class="btn sm o" data-revreload>Tải lại</button></div>
       <div class="stat revenue-stats"><div class="card"><span class="metric-icon">👛</span><span class="muted">Tổng số dư các ví</span><b>${money(totalBal)}</b></div><div class="card"><span class="metric-icon">⏳</span><span class="muted">Yêu cầu chờ chuyển</span><b>${money(pend.reduce((a, p) => a + Number(p.amount || 0), 0))}</b></div></div>
       <div class="card"><h3>Yêu cầu rút tiền đang chờ</h3>${pend.length ? pend.map(p => { const over = Number(p.amount) > earnedOf(p.uid) - paidOf(p.uid); return `<div class="card" style="margin:8px 0 0;${over ? 'background:#fff7ed' : ''}"><div class="row sb"><span><b>${esc(p.name || p.uid)}</b> · ${esc(p.phone || '')}<br><span class="muted">${esc(fmtTime(p.createdAt))}</span></span><b style="font-size:18px">${money(p.amount)}</b></div><div style="margin:6px 0">🏦 ${esc(p.bankName || '')} · <b>${esc(p.bankAccount || '')}</b> · ${esc(p.bankHolder || '')}</div>${over ? '<div style="color:var(--red);font-weight:600;margin-bottom:6px">⚠ Vượt số dư tính được từ Sheet – hãy kiểm tra trước khi chuyển</div>' : ''}<div class="row"><button class="btn sm" data-payok="${p.id}">Đã chuyển khoản</button><button class="btn sm r" data-payno="${p.id}">Từ chối</button></div></div>`; }).join('') : '<div class="muted">Không có yêu cầu nào</div>'}</div>
@@ -386,7 +387,17 @@ export const panel = { key:'admin', title:'Quản trị', roles:['admin', 'subad
       <label class="f">Nội dung thông báo cho khách (để trống dùng câu mặc định)<textarea id="mt-msg" rows="3" maxlength="300" placeholder="Hệ thống đang bảo trì đến 15h hôm nay. Xin lỗi vì sự bất tiện này!">${esc(settings.maintenanceMsg || '')}</textarea></label>
       <button class="btn" style="margin-top:12px" data-savemaint>Lưu chế độ bảo trì</button></div>`;
   };
-  const settingsView = () => sub ? maintView() + weatherView() : maintView() + weatherView() + custView() + contactView() + bankView() + shipCfgView();
+  /* Thưởng mỗi đơn cho shipper: bật → mỗi đơn / Gọi ship shipper hoàn thành sẽ cộng thêm số tiền này vào ví shipper (ghi cố định vào từng đơn lúc hoàn thành). Chỉ Admin chính chỉnh được. */
+  const bonusView = () => {
+    const on = settings.bonusOn === true && Number(settings.bonusAmount) > 0, amt = Number(settings.bonusAmount) || 0;
+    return `<div class="card" style="margin-top:12px;${on ? 'background:#effaf3' : ''}"><h3>🎁 Thưởng mỗi đơn cho shipper</h3>
+      <p class="muted">Bật lên để <b>mỗi đơn hàng hoặc yêu cầu Gọi ship</b> shipper hoàn thành được <b>cộng thêm số tiền thưởng vào ví</b> (shipper rút về như tiền ví thường). Chỉ áp dụng cho đơn hoàn thành sau khi bạn lưu; các đơn đã hoàn thành trước đó giữ nguyên mức cũ. Tắt là ngừng cộng ngay.</p>
+      <label class="sw" style="margin:8px 0"><input type="checkbox" id="bn-on" ${on ? 'checked' : ''}>Đang BẬT thưởng mỗi đơn</label>
+      <label class="f">Số tiền thưởng mỗi đơn (đồng)<input type="number" id="bn-amt" min="0" max="100000" step="500" value="${amt}"></label>
+      <p class="muted" style="margin:6px 0 0">${on ? `<b style="color:var(--green-d)">Đang bật:</b> +${money(amt)}/đơn${settings.bonusAt ? ' từ ' + esc(fmtTime(settings.bonusAt)) : ''}.` : 'Đang tắt – không cộng thưởng.'} Tối đa 100.000đ/đơn.</p>
+      <button class="btn" style="margin-top:12px" data-savebonus>Lưu thưởng</button></div>`;
+  };
+  const settingsView = () => sub ? maintView() + weatherView() : maintView() + weatherView() + bonusView() + custView() + contactView() + bankView() + shipCfgView();
 
   /* Form thêm / sửa cửa hàng: ẩn các cài đặt không dùng và đổi nhãn theo mục đã chọn (Đồ ăn / Thực phẩm sống / Thời trang / Dịch vụ khác) */
   const SEC_TXT = {
@@ -575,6 +586,14 @@ export const panel = { key:'admin', title:'Quản trị', roles:['admin', 'subad
         await fb.saveSettings({ maintenanceOn:on, maintenanceMsg:msg }); toast(on ? '🛠 Đã BẬT bảo trì – khách không đặt được hàng, quán không book ship được' : '✅ Đã TẮT bảo trì – khách đặt hàng bình thường');
       }
       else if (g('[data-savewx]')) { await saveWx(); }
+      else if (g('[data-savebonus]')) {
+        const v = Math.round(Number($('#bn-amt').value)), amt = isNaN(v) ? 0 : Math.min(100000, Math.max(0, v)), on = $('#bn-on').checked;
+        if (on && amt <= 0) { $('#bn-on').checked = false; toast('Hãy nhập số tiền thưởng (đồng) lớn hơn 0 rồi mới bật'); return; }
+        const was = settings.bonusOn === true && Number(settings.bonusAmount) > 0;
+        if (on && (!was || amt !== Number(settings.bonusAmount)) && !confirm(`Thưởng +${money(amt)} vào ví shipper cho MỖI đơn / Gọi ship hoàn thành từ bây giờ?`)) return;
+        await fb.saveSettings({ bonusOn:on, bonusAmount:amt, ...(on !== was ? { bonusAt:Date.now() } : {}) });
+        toast(on ? `Đã bật thưởng +${money(amt)}/đơn cho shipper` : 'Đã tắt thưởng mỗi đơn');
+      }
       else if (g('[data-newshop]')) { edit = { menu:[] }; draw(); }
       else if (g('[data-editshop]')) { edit = JSON.parse(JSON.stringify(shops.find(s => s.id === g('[data-editshop]').dataset.editshop))); draw(); }
       else if (g('[data-resetloc]')) { if (confirm('Đặt lại vị trí quán? Chủ quán sẽ chia sẻ lại được 1 lần.')) { await fb.patchShop(edit.id, { lat:null, lng:null, locAcc:null, locAt:null }); edit.lat = null; edit.lng = null; toast('Đã đặt lại vị trí'); draw(); } }
