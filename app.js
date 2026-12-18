@@ -142,6 +142,18 @@
     el.lastChild.textContent = MAINT.msg || MAINT_DEFAULT;
     document.body.classList.add('is-maint');
   }
+  /* Giao diện Noel: Admin bật / tắt ở Quản trị → Cài đặt → "Giao diện Noel" (settings/app.xmasOn).
+     Bật = <html class="xmas"> (xmas.css đổi màu đỏ + nền Noel) và 4 danh mục dùng ảnh Noel. Tắt = về giao diện xanh như cũ, không cần sửa code. */
+  const XMAS = { on:document.documentElement.classList.contains('xmas') };
+  function applyXmas(on) {
+    on = on === true;
+    const changed = on !== XMAS.on;
+    XMAS.on = on;
+    document.documentElement.classList.toggle('xmas', on);
+    try { localStorage.setItem('lt_xmas', on ? '1' : '0'); } catch (e) {}
+    const m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', on ? '#c7161d' : '#12a150');
+    return changed;
+  }
   /* Link riêng từng quán: https://lamthaoangi.io.vn/?quan=<tên-quán-không-dấu> (hoặc ?quan=<mã quán>) */
   const slugOf = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
   let DEEP = (() => { try { return (new URLSearchParams(location.search).get('quan') || '').trim(); } catch (e) { return ''; } })();
@@ -395,10 +407,10 @@
   }
   /* ---- Giao diện Lâm Thao: danh mục, "Hôm nay ăn gì?", "Quán hot", nút quay "Ăn gì?" ---- */
   const TN_CATS = [
-    { k:'food', t:'Đồ ăn', img:'cat-1.png' }, { k:'fresh', t:'Thực phẩm sống', img:'icon-fresh.png' },
-    { k:'fashion', t:'Thời trang', img:'icon-fashion.png' }, { k:'service', t:'Dịch vụ khác', img:'cat-4.png' },
+    { k:'food', t:'Đồ ăn', img:'cat-1.png', xmas:'xmas-food.webp' }, { k:'fresh', t:'Thực phẩm sống', img:'icon-fresh.png', xmas:'xmas-fresh.webp' },
+    { k:'fashion', t:'Thời trang', img:'icon-fashion.png', xmas:'xmas-fashion.webp' }, { k:'service', t:'Dịch vụ khác', img:'cat-4.png', xmas:'xmas-other.webp' },
   ];
-  const tnCats = () => TN_CATS.map(c => `<button class="service ${c.k && c.k === S.home.sector ? 'active' : ''}" ${c.k ? `data-svc="${c.k}"` : `data-act="${c.act}"`}><span class="ic"><img src="${c.img}" alt="" width="40" height="40" loading="eager" decoding="async"></span>${c.k === 'fashion' ? '<i class="svc-hot">HOT</i>' : ''}${c.t}</button>`).join('');
+  const tnCats = () => TN_CATS.map(c => `<button class="service ${c.k && c.k === S.home.sector ? 'active' : ''}" ${c.k ? `data-svc="${c.k}"` : `data-act="${c.act}"`}><span class="ic"><img src="${XMAS.on && c.xmas ? c.xmas : c.img}" alt="" width="40" height="40" loading="eager" decoding="async"></span>${c.k === 'fashion' ? '<i class="svc-hot">HOT</i>' : ''}${c.t}</button>`).join('');
   let TN_SEED = Math.random();
   const tnPick = (list, n) => [...list].map((s, i) => [s, Math.abs(Math.sin((i + 1) * 9301 + TN_SEED * 49297)) ]).sort((x, y) => x[1] - y[1]).slice(0, n).map(x => x[0]);
   const tnEta = s => s.eta ? String(s.eta).replace(/\s*phút.*/i, '') + ' phút' : '';
@@ -1978,7 +1990,8 @@
       /* Quán tự đóng/mở theo giờ: mỗi 30 giây kiểm tra, có quán đổi trạng thái thì vẽ lại danh sách */
       setInterval(() => { if (SHOPS.length && SHOPS.map(x => x.open ? 1 : 0).join('') !== openSig) applyShops(); }, 30000);
       FB.watchPromos(l => { PROMOS = l.filter(p => p.active !== false); rebuildNotices(); if (S.tab === 'profile') renderProfile(); });
-      FB.watchSettings(c => { { const m = c.maintenanceOn === true; const msg = String(c.maintenanceMsg || '').trim().slice(0, 300); if (m !== MAINT.on || msg !== MAINT.msg) { MAINT.on = m; MAINT.msg = msg; renderMaintBar(); const sh = $('#sheet'); if (sh && !sh.hidden && sh.querySelector('.co')) checkoutSheet(); } }
+      FB.watchSettings(c => { if (applyXmas(c.xmasOn === true)) renderHome();   /* Admin vừa bật / tắt giao diện Noel → vẽ lại trang chủ ngay, khách không cần tải lại */
+        { const m = c.maintenanceOn === true; const msg = String(c.maintenanceMsg || '').trim().slice(0, 300); if (m !== MAINT.on || msg !== MAINT.msg) { MAINT.on = m; MAINT.msg = msg; renderMaintBar(); const sh = $('#sheet'); if (sh && !sh.hidden && sh.querySelector('.co')) checkoutSheet(); } }
         ['base', 'baseKm', 'perKm', 'road'].forEach(k => { const v = Number(c['ship' + k[0].toUpperCase() + k.slice(1)]); if (v > 0) SHIPCFG[k] = v; });
         [['w2', 'shipW2'], ['w3', 'shipW3'], ['errand', 'errandFee']].forEach(([k, f]) => { if (c[f] != null && c[f] !== '' && Number(c[f]) >= 0) SVCCFG[k] = Number(c[f]); }); CONTACT = { ...CONTACT, ...Object.fromEntries(Object.entries(c).filter(([, v]) => v)) };
         const bin = String(c.bankBin || '').replace(/\D/g, ''), acc = String(c.bankAccount || '').replace(/\s/g, '');

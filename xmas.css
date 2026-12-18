@@ -1,0 +1,59 @@
+/* =====================================================================
+   GIAO DIỆN NOEL – chỉ có tác dụng khi <html> có class "xmas".
+   Admin bật / tắt ở Quản trị → Cài đặt → "Giao diện Noel" (settings/app.xmasOn).
+   Tắt công tắc = không còn class "xmas" = toàn bộ file này không áp dụng, không cần sửa code.
+   ===================================================================== */
+
+/* ---- Màu thương hiệu: xanh → đỏ (mọi chỗ dùng var(--green…) tự đổi theo) ---- */
+html.xmas{
+  --green:#d62828;
+  --green-d:#b3141b;
+  --green-l:#fdeaea;
+  --green-xl:#fff4f4;
+  --chip:#f7f1ef;
+}
+html.xmas body{background:#7f0f15}
+
+/* ---- Nền Noel: ảnh nền cố định phía sau nội dung ---- */
+html.xmas #app::before{content:"";position:absolute;inset:0;z-index:0;background:#c7161d url(bg-xmas.jpg) center top/cover no-repeat}
+html.xmas #views{z-index:1}
+html.xmas #view-home{background:transparent}
+
+/* ---- Trang chủ: đầu trang trên nền Noel ---- */
+html.xmas .tn-hd{position:relative;background:linear-gradient(180deg,rgba(176,12,22,.78),rgba(176,12,22,.5));border-radius:0 0 26px 26px;padding-bottom:40px;text-shadow:0 1px 3px rgba(90,0,0,.55)}
+html.xmas .tn-addr,html.xmas .tn-row{text-shadow:0 1px 3px rgba(90,0,0,.55)}
+html.xmas .tn-chip{background:rgba(255,255,255,.3)}
+html.xmas .tn-srch .search{box-shadow:0 4px 14px rgba(110,0,0,.35)}
+
+/* ---- Các khối nội dung nổi trên nền: thẻ trắng bo tròn, khe hở lộ hoạ tiết Noel ---- */
+html.xmas .tn-cats{margin:12px 10px 0;padding:14px 4px 8px;background:#fff;border-radius:22px;box-shadow:0 6px 18px rgba(110,0,0,.28)}
+html.xmas #tn-extra:not(:empty){margin:12px 10px 0;padding:2px 0 10px;background:#fff;border-radius:22px;box-shadow:0 6px 18px rgba(110,0,0,.28);overflow:hidden}
+html.xmas #view-home .section-head{margin:12px 10px 0;padding:18px 14px 0;background:#fff;border-radius:22px 22px 0 0;box-shadow:0 6px 18px rgba(110,0,0,.28)}
+html.xmas #view-home .chips{margin:0 10px;padding:10px 14px 6px;background:#fff}
+html.xmas #view-home .shop-list{margin:0 10px 14px;padding:8px 10px 20px;background:#fff;border-radius:0 0 22px 22px;box-shadow:0 10px 18px rgba(110,0,0,.22)}
+
+/* ---- 4 danh mục Noel (ảnh đã có sẵn ô nền bo tròn) ---- */
+html.xmas .tn-cats .service{flex:0 0 24%;min-width:88px}
+html.xmas .tn-cats .service .ic{width:70px;height:70px;border-radius:22px;background:transparent!important;overflow:visible}
+html.xmas .tn-cats .service .ic img{width:70px;height:70px;border-radius:22px;object-fit:cover;filter:drop-shadow(0 3px 5px rgba(120,0,0,.18))}
+html.xmas .tn-cats .service.active .ic{box-shadow:0 0 0 3px var(--green)}
+html.xmas .tn-cats .service .svc-hot{top:-2px;left:calc(50% + 14px)}
+
+/* ---- Tiêu đề các trang khác (Hoạt động / Hộp thư / Tài khoản…): đầu trang đỏ có hoạ tiết Noel ---- */
+html.xmas .hero,html.xmas .hero.hung{background:#c7161d url(bg-xmas.jpg) center top/cover no-repeat!important}
+html.xmas .hero::before,html.xmas .hero.hung::before{display:block!important;content:"";position:absolute;inset:0;z-index:0;background:rgba(160,10,20,.55)}
+html.xmas .hero .page-title,html.xmas .hero .page-sub{text-shadow:0 1px 3px rgba(90,0,0,.5)!important}
+
+/* ---- Những chỗ còn tô màu xanh cố định trong style.css ---- */
+html.xmas .logo{text-shadow:-2px -2px 0 #7d0d13,2px -2px 0 #7d0d13,-2px 2px 0 #7d0d13,2px 2px 0 #7d0d13,0 4px 8px rgba(0,0,0,.25)}
+html.xmas .logo-fork{filter:drop-shadow(0 2px 0 #7d0d13)}
+html.xmas .banner{background:linear-gradient(110deg,#a80f16,#d62828 55%,#c21d24)}
+html.xmas .status-banner{background:#d62828}
+html.xmas .install-fab{box-shadow:0 6px 18px rgba(214,40,40,.45)}
+html.xmas .btn-main{box-shadow:0 6px 16px rgba(214,40,40,.3)}
+html.xmas .hp-bar,html.xmas .hp-hero{background:linear-gradient(90deg,#d62828,#b3141b)}
+html.xmas .sp2-pchip b{background:linear-gradient(180deg,#ee5a5a,#d62828)}
+
+/* ---- Thanh dưới & nút quay ---- */
+html.xmas #nav{border-top:2px solid #f3c6c6}
+html.xmas .slot{border-color:var(--green)}

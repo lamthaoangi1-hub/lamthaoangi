@@ -397,7 +397,19 @@ export const panel = { key:'admin', title:'Quản trị', roles:['admin', 'subad
       <p class="muted" style="margin:6px 0 0">${on ? `<b style="color:var(--green-d)">Đang bật:</b> +${money(amt)}/đơn${settings.bonusAt ? ' từ ' + esc(fmtTime(settings.bonusAt)) : ''}.` : 'Đang tắt – không cộng thưởng.'} Tối đa 100.000đ/đơn.</p>
       <button class="btn" style="margin-top:12px" data-savebonus>Lưu thưởng</button></div>`;
   };
-  const settingsView = () => sub ? maintView() + weatherView() : maintView() + weatherView() + bonusView() + custView() + contactView() + bankView() + shipCfgView();
+  /* Giao diện Noel: bật → khách thấy nền đỏ Noel + 4 danh mục Noel ngay lập tức (không cần tải lại). Hết Noel chỉ cần tắt công tắc này. Chỉ Admin chính. */
+  const xmasView = () => {
+    const on = settings.xmasOn === true;
+    return `<div class="card" style="margin-top:12px;${on ? 'background:#fff1f0;border:2px solid #d62828' : ''}"><h3>🎄 Giao diện Noel</h3>
+      <p class="muted">Bật để toàn bộ website đổi sang <b>màu đỏ Noel</b>: nền hoạ tiết Noel, 4 danh mục (Đồ ăn, Thực phẩm sống, Thời trang, Dịch vụ khác) dùng ảnh Noel. Khách đang mở web sẽ thấy đổi ngay. <b>Hết Noel chỉ cần tắt công tắc này</b> – web trở lại giao diện xanh như cũ, không phải sửa code.</p>
+      <label class="sw" style="margin:8px 0"><input type="checkbox" id="xm-on" data-xmason ${on ? 'checked' : ''}>Đang BẬT giao diện Noel</label>
+      <p class="muted" style="margin:6px 0 0">${on ? '<b style="color:#b3141b">Đang bật</b> – khách đang thấy giao diện Noel.' : 'Đang tắt – khách thấy giao diện xanh bình thường.'}</p></div>`;
+  };
+  const saveXmas = async on => {
+    await fb.saveSettings({ xmasOn:on });
+    toast(on ? '🎄 Đã BẬT giao diện Noel – khách thấy ngay' : '✅ Đã TẮT giao diện Noel – web về giao diện xanh');
+  };
+  const settingsView = () => sub ? maintView() + weatherView() : xmasView() + maintView() + weatherView() + bonusView() + custView() + contactView() + bankView() + shipCfgView();
 
   /* Form thêm / sửa cửa hàng: ẩn các cài đặt không dùng và đổi nhãn theo mục đã chọn (Đồ ăn / Thực phẩm sống / Thời trang / Dịch vụ khác) */
   const SEC_TXT = {
@@ -535,6 +547,7 @@ export const panel = { key:'admin', title:'Quản trị', roles:['admin', 'subad
       }
       if (t.dataset.zpick !== undefined) { zl.pick[t.dataset.zpick] = t.value; const b = $(`[data-zassign="${t.dataset.zpick}"]`); if (b) b.disabled = !t.value; return; }
       if (t.dataset.wxon !== undefined) { await saveWx(t.checked); return; }
+      if (t.dataset.xmason !== undefined) { await saveXmas(t.checked); return; }
       if (t.dataset.shopcust !== undefined) { await fb.saveSettings({ shopSeeCustomer:t.checked }); toast(t.checked ? 'Quán đã được xem thông tin khách' : 'Đã ẩn thông tin khách với quán'); return; }
       if (t.id === 'rev-shop') { revShop = t.value; draw(); return; }
       if (t.id === 'bk-bank') { if (t.value && t.value !== 'other') $('#bk-bin').value = t.value; return; }
