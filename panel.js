@@ -116,17 +116,18 @@ export function startPortal(panels) {
     clearTracked();
     if (!u) return loginView();
     if (!p) return loginView('Không tìm thấy hồ sơ tài khoản. Thử đăng nhập lại.');
-    const mine = (p.role === 'admin' ? ['admin', 'seller', 'shipper'].map(k => panels.find(x => x.key === k)) : panels.filter(x => x.key === p.role)).filter(Boolean);
+    const mine = (p.role === 'admin' ? ['admin', 'seller', 'shipper'].map(k => panels.find(x => x.key === k)) : p.role === 'subadmin' ? [panels.find(x => x.key === 'admin')] : panels.filter(x => x.key === p.role)).filter(Boolean);
     if (!mine.length) return deniedView(p);
     const show = key => {
       clearTracked();
       const cur = mine.find(x => x.key === key) || mine[0];
       store.set('panel', cur.key);
-      document.title = cur.title + ' – Lâm Thao Ăn Gì?';
+      const ttl = p.role === 'subadmin' ? 'Admin phụ' : cur.title;
+      document.title = ttl + ' – Lâm Thao Ăn Gì?';
       const sw = mine.length > 1 ? `<select id="sw" aria-label="Chuyển giao diện" style="font-weight:600;font-size:14px;padding:6px 8px;border-radius:8px;border:0">${mine.map(x => `<option value="${x.key}" ${x.key === cur.key ? 'selected' : ''}>${esc(x.title)}</option>`).join('')}</select>` : '';
       document.body.dataset.panel = cur.key;
       const foot = cur.key === 'admin' ? '' : `<footer class="pfoot"><div class="pf-brand"><b>Lâm Thao Ăn Gì?</b><span>${cur.key === 'shipper' ? 'Cổng dành cho Shipper' : 'Cổng dành cho Nhà bán hàng'}</span></div><div class="pf-links"><a href="./">Về website</a><a href="https://lamthaoangi.com" target="_blank" rel="noopener">lamthaoangi.com</a></div><div class="pf-copy">© ${new Date().getFullYear()} Lâm Thao Ăn Gì? · Mọi quyền được bảo lưu</div></footer>`;
-      app.innerHTML = `<div class="top"><span class="av" aria-hidden="true">${esc(String(p.name || '?').trim().charAt(0).toUpperCase())}</span><h1>${esc(cur.title)}<small>${esc(p.name || '')} · ${esc(p.phone || '')}</small></h1>${sw}<a href="./">Website</a><button id="lo">Đăng xuất</button></div><div id="body"></div>${foot}`;
+      app.innerHTML = `<div class="top"><span class="av" aria-hidden="true">${esc(String(p.name || '?').trim().charAt(0).toUpperCase())}</span><h1>${esc(ttl)}<small>${esc(p.name || '')} · ${esc(p.phone || '')}</small></h1>${sw}<a href="./">Website</a><button id="lo">Đăng xuất</button></div><div id="body"></div>${foot}`;
       $('#lo').onclick = () => fb.logout();
       if (sw) $('#sw').onchange = e => show(e.target.value);
       cur.render($('#body'), p);

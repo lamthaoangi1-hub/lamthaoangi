@@ -1,6 +1,6 @@
 import { report, periodControl, metrics, note, dailyView, walletCredit, earned, adjOf, commissionOf, commissionRate, shipReport, shipMetrics, shipNote, shipDailyView, shipListView } from './revenue.js?v=20261216a';
 import { shopLink, copyText } from './shoplink.js?v=20261103d';
-import { fb, track, $, $$, esc, money, fmtTime, toDate, badge, payBadge, payText, STATUS, newestFirst, toast, menuEditorHtml, bindMenuEditor, readMenu, mapLink, imgUpHtml, bindImgUpload } from './panel.js?v=20261216a';
+import { fb, track, $, $$, esc, money, fmtTime, toDate, badge, payBadge, payText, STATUS, newestFirst, toast, menuEditorHtml, bindMenuEditor, readMenu, mapLink, imgUpHtml, bindImgUpload } from './panel.js?v=20261218a';
 import { parseWorkbook, parseShopsText } from './import-sheet.js?v=20261023a';
 import { readSheets, downloadShopTemplate } from './bulk.js?v=20261023a';
 import { isOpenNow, hoursText, hoursFormHtml, readHours, hoursFields, toMin } from './hours.js?v=20261023a';
@@ -10,7 +10,9 @@ const SAMPLE = [
   { name:'Cơm Tấm Minh Tâm', cat:'Cơm • Món Việt', group:['Cơm', 'Món Việt'], desc:'Cơm tấm sườn nướng.', img:'comtam.jpg', eta:'20 - 30 phút', shipFee:15000, freeShipMin:100000, sale:0, open:true, menu:[{ name:'Cơm tấm sườn nướng', price:50000, available:true }] },
 ];
 
-export const panel = { key:'admin', title:'Quản trị', roles:['admin'], render(root, me) {
+export const panel = { key:'admin', title:'Quản trị', roles:['admin', 'subadmin'], render(root, me) {
+  /* Admin phụ (role 'subadmin'): chỉ Đơn hàng (đổi trạng thái) + Gọi ship + Bảo trì / Phụ phí thời tiết. Mọi quyền khác vẫn chỉ Admin (cũng bị chặn ở Firestore rules). */
+  const sub = me.role === 'subadmin';
   let tab = 'orders', shops = [], orders = [], live = [], hist = [], histDone = false, histBusy = false, histTotal = null, histErr = '', revRows = null, revBusy = false, revAt = 0, revErr = '', revCalls = null, callsErr = '', shipFs = null, users = [], sync = {}, syncBusy = '', syncMsg = '', promos = [], allPayouts = [], settings = {}, edit = null, ofil = 'all', err = '', imp = null, impBusy = false, ufil = 'seller', mk = null, rp = null, period = 'month', revShop = 'all', paste = null, sel = new Set(), bh = { open:'06:00', close:'21:00' };
   const shopName = id => shops.find(s => s.id === id)?.name || '(đã xóa)';
   let adjs = [], wa = null, cut = null, cm = null, wl = null, lockBusy = false, lockT = 0;   // sổ cộng/trừ ví quán; form cộng/trừ thủ công; form cắt % hàng loạt
@@ -65,7 +67,7 @@ export const panel = { key:'admin', title:'Quản trị', roles:['admin'], rende
       ${l.length ? l.map(o => `<div class="card"><div class="row sb"><b>#${esc(o.code)} · ${esc(o.shopName)}</b><span>${payBadge(o)} ${badge(o.status)}</span></div>
       <div class="muted">${fmtTime(o.createdAt)} · ${esc(o.customerName)} ${esc(o.customerPhone)} · ${esc(o.address)}</div>
       <ul class="items">${(o.items || []).map(i => `<li>${i.qty} x ${esc(i.name)}</li>`).join('')}</ul>
-      ${o.payment === 'bank' ? `<div class="payrow">${o.payStatus === 'paid' ? `<button class="btn sm o" data-paid="${o.id}:0">Bỏ xác nhận</button>` : `<button class="btn sm" data-paid="${o.id}:1">Xác nhận đã nhận ${money(o.total)}</button><button class="btn sm o" data-tocash="${o.id}">Đổi sang tiền mặt</button>`}<span class="muted">Nội dung CK: <b>${esc(o.code)}</b>${o.customerPaid && o.payStatus !== 'paid' ? ' · khách báo đã chuyển' : ''}</span></div>` : ''}
+      ${o.payment === 'bank' && !sub ? `<div class="payrow">${o.payStatus === 'paid' ? `<button class="btn sm o" data-paid="${o.id}:0">Bỏ xác nhận</button>` : `<button class="btn sm" data-paid="${o.id}:1">Xác nhận đã nhận ${money(o.total)}</button><button class="btn sm o" data-tocash="${o.id}">Đổi sang tiền mặt</button>`}<span class="muted">Nội dung CK: <b>${esc(o.code)}</b>${o.customerPaid && o.payStatus !== 'paid' ? ' · khách báo đã chuyển' : ''}</span></div>` : ''}
       <div class="row sb"><span><b class="total">${money(o.total)}</b> <span class="muted">${o.shipperName ? '· Shipper: ' + esc(o.shipperName) + ' ' + esc(o.shipperPhone || '') : ''}</span></span>
       <select data-ost="${o.id}" style="width:auto">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${o.status === k ? 'selected' : ''}>${v[0]}</option>`).join('')}</select></div></div>`).join('') : '<div class="empty">Chưa có đơn</div>'}
       ${syncBox('orders')}<div class="card" style="text-align:center"><p class="muted" style="margin:0 0 8px">Đơn <b>đang xử lý</b> cập nhật tức thì. Đơn đã hoàn thành / hủy lấy từ <b>Google Sheet</b> (không tốn lượt đọc Firestore).${histErr ? `<br><span style="color:var(--red)">${esc(histErr)}</span>` : ''}${histTotal != null ? `<br>Đã tải ${hist.length.toLocaleString('vi-VN')} / ${histTotal.toLocaleString('vi-VN')} đơn trong Sheet.` : ''}</p>
@@ -137,7 +139,7 @@ export const panel = { key:'admin', title:'Quản trị', roles:['admin'], rende
       <div class="row" style="margin-top:16px"><button class="btn" data-saveshop>Lưu</button><button class="btn gray" data-cancel>Hủy</button></div></div>`;
   }
 
-  const ROLES = [['seller', 'Nhà bán hàng'], ['shipper', 'Shipper'], ['customer', 'Khách hàng'], ['admin', 'Admin']];
+  const ROLES = [['seller', 'Nhà bán hàng'], ['shipper', 'Shipper'], ['customer', 'Khách hàng'], ['subadmin', 'Admin phụ'], ['admin', 'Admin']];
   const flat = x => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
   const roleSel = u => `<select data-urole="${u.uid}" style="width:auto">${ROLES.map(([r, l]) => `<option value="${r}" ${u.role === r ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
   /* Giờ khách đăng ký tài khoản (tài khoản cũ chưa có ghi nhận thì hiện —) */
@@ -384,7 +386,7 @@ export const panel = { key:'admin', title:'Quản trị', roles:['admin'], rende
       <label class="f">Nội dung thông báo cho khách (để trống dùng câu mặc định)<textarea id="mt-msg" rows="3" maxlength="300" placeholder="Hệ thống đang bảo trì đến 15h hôm nay. Xin lỗi vì sự bất tiện này!">${esc(settings.maintenanceMsg || '')}</textarea></label>
       <button class="btn" style="margin-top:12px" data-savemaint>Lưu chế độ bảo trì</button></div>`;
   };
-  const settingsView = () => maintView() + weatherView() + custView() + contactView() + bankView() + shipCfgView();
+  const settingsView = () => sub ? maintView() + weatherView() : maintView() + weatherView() + custView() + contactView() + bankView() + shipCfgView();
 
   /* Form thêm / sửa cửa hàng: ẩn các cài đặt không dùng và đổi nhãn theo mục đã chọn (Đồ ăn / Thực phẩm sống / Thời trang / Dịch vụ khác) */
   const SEC_TXT = {
@@ -411,6 +413,7 @@ export const panel = { key:'admin', title:'Quản trị', roles:['admin'], rende
     const pend = live.filter(o => o.status === 'pending').length;
     const pn = presence.filter(presOn).length;
     const T = [['revenue', '📊 Doanh thu'], ['shopwallet', `🏪 Ví quán${allPayouts.some(p => p.kind === 'shop' && p.status === 'pending') ? `<span class="n">${allPayouts.filter(p => p.kind === 'shop' && p.status === 'pending').length}</span>` : ''}`], ['wallet', `👛 Ví tài xế${allPayouts.some(p => p.kind !== 'shop' && p.status === 'pending') ? `<span class="n">${allPayouts.filter(p => p.kind !== 'shop' && p.status === 'pending').length}</span>` : ''}`], ['orders', `Đơn hàng${pend ? `<span class="n">${pend}</span>` : ''}`], ['shipcalls', `🛵 Gọi ship${shipCalls.length ? `<span class="n">${shipCalls.length}</span>` : ''}`], ['shops', 'Cửa hàng'], ['online', `🟢 Shipper online<span class="n" id="pres-n" style="background:var(--g);${pn ? '' : 'display:none'}">${pn}</span>`], ['users', 'Người dùng'], ['promos', 'Khuyến mãi'], ['settings', 'Liên hệ']];
+    if (sub) { const keep = { orders:1, shipcalls:1, settings:1 }; for (let i = T.length - 1; i >= 0; i--) { if (!keep[T[i][0]]) T.splice(i, 1); else if (T[i][0] === 'settings') T[i][1] = '🛠 Bảo trì & thời tiết'; } if (!keep[tab]) tab = 'orders'; }
     root.innerHTML = `<div class="tabs">${T.map(([k, t]) => `<button class="${tab === k ? 'on' : ''}" data-t="${k}">${t}</button>`).join('')}</div><main>${err ? `<div class="card" style="color:var(--red)">${esc(err)}</div>` : ''}${{ shipcalls:shipView, revenue:revenueView, shopwallet:shopWalletView, wallet:walletView, orders:ordersView, shops:shopsView, users:usersView, online:onlineView, promos:promosView, settings:settingsView }[tab]()}</main>`;
     if (keep && $('#uq')) $('#uq').value = keep;
     applySector();
@@ -475,23 +478,23 @@ export const panel = { key:'admin', title:'Quản trị', roles:['admin'], rende
   const patchLocal = (id, patch) => { const h = hist.find(o => o.id === id); if (h) { Object.assign(h, patch); mergeOrders(); draw(); } };
   track(fb.watchActiveOrders((l, e) => { live = l; mergeOrders(); if (e) err = fb.errMsg(e); else err = err === fb.QUOTA_MSG ? '' : err; if (tab === 'orders') draw(); }));
   loadHist(true);
-  track(fb.watchPresence((l, e) => { presence = l; if (tab === 'online') draw(); else { const b = $('#pres-n'); const n = l.filter(presOn).length; if (b) { b.textContent = n; b.style.display = n ? '' : 'none'; } } }));
+  if (!sub) track(fb.watchPresence((l, e) => { presence = l; if (tab === 'online') draw(); else { const b = $('#pres-n'); const n = l.filter(presOn).length; if (b) { b.textContent = n; b.style.display = n ? '' : 'none'; } } }));
   const presClock = setInterval(() => { if (tab === 'online') draw(); }, 60000);   // làm mới nhãn "x phút trước"
   track(() => clearInterval(presClock));
   track(fb.watchClaimedShipCalls((l, e) => { claimedCalls = e ? [] : l; if (tab === 'shipcalls') draw(); }));
   track(fb.watchNewShipCalls((l, e) => { shipCalls = l.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0)); shipCalls.forEach(c => { const k = fb.shipPhoneKey(c.customerPhone); if (k in savedLoc) return; savedLoc[k] = null; fb.getShipCustomer(c.customerPhone).then(d => { if (!d) return; savedLoc[k] = d; if (sf && sf.id === c.id && !sf.link.trim()) { sfInit(c); draw(); return; } if (tab === 'shipcalls' && !document.activeElement?.closest?.('input,textarea,select')) draw(); }).catch(e => { console.warn('Không đọc được vị trí khách đã lưu', e); delete savedLoc[k]; }); }); if (sf && !shipCalls.some(c => c.id === sf.id)) sf = null; if (!document.activeElement?.closest?.('input,textarea,select')) draw(); }));
-  track(fb.watchPromos(l => { promos = l; if (tab === 'promos') draw(); }));
-  track(fb.watchPayouts(l => { allPayouts = l; draw(); autoLock(); }));
-  track(fb.watchAllWalletAdj(l => { adjs = l; if (tab === 'shopwallet') draw(); autoLock(); }));
-  track(fb.watchSettings(s => { settings = s; if (tab === 'settings' || (tab === 'shopwallet' && !cm && !wl)) draw(); if (Number(s.walletMin) > 0 && !revRows && !revBusy) loadRev(false); else autoLock(); }));
+  if (!sub) track(fb.watchPromos(l => { promos = l; if (tab === 'promos') draw(); }));
+  if (!sub) track(fb.watchPayouts(l => { allPayouts = l; draw(); autoLock(); }));
+  if (!sub) track(fb.watchAllWalletAdj(l => { adjs = l; if (tab === 'shopwallet') draw(); autoLock(); }));
+  track(fb.watchSettings(s => { settings = s; if (tab === 'settings' || (tab === 'shopwallet' && !cm && !wl)) draw(); if (sub) return; if (Number(s.walletMin) > 0 && !revRows && !revBusy) loadRev(false); else autoLock(); }));
   /* Đếm số đơn đã giao của từng quán và lưu vào quán (trường sold) để khách thấy mục “Bán chạy”. Chạy khi Admin mở trang quản lý. */
   let soldT; const syncSold = () => { clearTimeout(soldT); soldT = setTimeout(() => {
-    if (!shops.length || !revRows) return; const cnt = {};
+    if (sub || !shops.length || !revRows) return; const cnt = {};
     revRows.forEach(o => { if (o.status === 'done' && !o.type && o.shopId) cnt[o.shopId] = (cnt[o.shopId] || 0) + 1; });
     shops.forEach(s => { const n = cnt[s.id] || 0; if (n > (s.sold || 0)) fb.patchShop(s.id, { sold:n }).catch(() => {}); });   // chỉ tăng: tránh ghi đè về 0 khi Sheet chưa đủ dữ liệu cũ
   }, 4000); };
   track(() => clearTimeout(soldT));
-  loadUsers(); bindMenuEditor(root); bindImgUpload(root);
+  if (!sub) loadUsers(); bindMenuEditor(root); bindImgUpload(root);
   /* Quán tự đóng/mở theo giờ: làm mới nhãn trạng thái mỗi phút khi đang xem danh sách cửa hàng */
   const clock = setInterval(() => { if (tab === 'shops' && !edit && !mk && !imp && !paste && !document.activeElement?.closest?.('input,textarea,select')) draw(); }, 60000);
   track(() => clearInterval(clock));

@@ -1,0 +1,12 @@
+# Admin phụ (role `subadmin`) – 18/12/2026
+
+Quyền: xem + đổi TRẠNG THÁI đơn hàng, xử lý Gọi ship (nhận/tạo đơn/hoàn thành/hủy), bật/tắt Bảo trì, bật/tắt + chỉnh Phụ phí thời tiết.
+Không có: doanh thu, ví, rút tiền, người dùng, cửa hàng, khuyến mãi, xác nhận chuyển khoản, đổi phí ship, xóa đơn.
+
+## Cách cấp
+Đăng nhập Admin → tab Người dùng → chọn người (khách đã đăng ký) → ô "Vai trò" chọn **Admin phụ**. Họ đăng nhập tại quanly.html như thường.
+
+## Cần triển khai 3 nơi
+1. Web: đẩy toàn bộ thư mục này lên GitHub.
+2. Firestore → Rules: dán file `firestore.rules` → Publish.
+3. Apps Script: dán `AppsScript-Code.gs.txt` → Deploy → Manage deployments → Edit → New version.

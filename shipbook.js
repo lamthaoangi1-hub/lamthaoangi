@@ -1,7 +1,7 @@
 /* Gọi ship (book ship) cho MỌI shipper — hiển thị giống đơn đặt đồ ăn.
    Quán gửi yêu cầu → hiện ở tab "Chờ nhận" của tất cả shipper (SĐT khách bị ẩn dạng 09847xxxx) → bấm "Nhận đơn này" (ai bấm trước được)
    → sang tab "Đang giao" (hiện đủ SĐT khách) → lấy hàng tại quán (liên hệ quán để biết khách) → bấm "Đã giao xong". */
-import { fb, track, esc, money, fmtTime, toast, beep } from './panel.js?v=20261216a';
+import { fb, track, esc, money, fmtTime, toast, beep } from './panel.js?v=20261218a';
 
 /* h = { distHtml(o), navBtn(lat, lng, addr, label), callBtn(phone), goMine() } do shipper.js truyền vào để dùng chung giao diện thẻ đơn */
 export function shipBook(root, me, redraw, h) {
