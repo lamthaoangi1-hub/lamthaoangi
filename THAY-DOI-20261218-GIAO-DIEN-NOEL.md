@@ -16,3 +16,7 @@ Bật/tắt ở: **Quản trị → tab Cài đặt (Liên hệ) → thẻ "🎄
 
 ## Muốn đổi ảnh Noel sau này
 Thay file `xmas-*.webp` (224x224, nền trong suốt bo góc) và `bg-xmas.jpg` bằng ảnh mới cùng tên.
+
+## Cập nhật: danh mục gọn hơn + ông già Noel trên quán
+- Khối 4 danh mục thu nhỏ (icon 52px).
+- Mỗi quán trong danh sách và thẻ "Hôm nay ăn gì?" có 1 ông già Noel (`santa-1..7.webp`, xoay vòng theo thứ tự quán, chỉ hiện khi bật Giao diện Noel). Muốn đổi hình: thay file `santa-N.webp` cùng tên.

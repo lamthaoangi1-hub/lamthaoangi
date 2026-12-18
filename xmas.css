@@ -26,18 +26,19 @@ html.xmas .tn-chip{background:rgba(255,255,255,.3)}
 html.xmas .tn-srch .search{box-shadow:0 4px 14px rgba(110,0,0,.35)}
 
 /* ---- Các khối nội dung nổi trên nền: thẻ trắng bo tròn, khe hở lộ hoạ tiết Noel ---- */
-html.xmas .tn-cats{margin:12px 10px 0;padding:14px 4px 8px;background:#fff;border-radius:22px;box-shadow:0 6px 18px rgba(110,0,0,.28)}
+html.xmas .tn-cats{margin:10px 10px 0;background:#fff;border-radius:20px;box-shadow:0 6px 18px rgba(110,0,0,.28)}
 html.xmas #tn-extra:not(:empty){margin:12px 10px 0;padding:2px 0 10px;background:#fff;border-radius:22px;box-shadow:0 6px 18px rgba(110,0,0,.28);overflow:hidden}
 html.xmas #view-home .section-head{margin:12px 10px 0;padding:18px 14px 0;background:#fff;border-radius:22px 22px 0 0;box-shadow:0 6px 18px rgba(110,0,0,.28)}
 html.xmas #view-home .chips{margin:0 10px;padding:10px 14px 6px;background:#fff}
 html.xmas #view-home .shop-list{margin:0 10px 14px;padding:8px 10px 20px;background:#fff;border-radius:0 0 22px 22px;box-shadow:0 10px 18px rgba(110,0,0,.22)}
 
-/* ---- 4 danh mục Noel (ảnh đã có sẵn ô nền bo tròn) ---- */
-html.xmas .tn-cats .service{flex:0 0 24%;min-width:88px}
-html.xmas .tn-cats .service .ic{width:70px;height:70px;border-radius:22px;background:transparent!important;overflow:visible}
-html.xmas .tn-cats .service .ic img{width:70px;height:70px;border-radius:22px;object-fit:cover;filter:drop-shadow(0 3px 5px rgba(120,0,0,.18))}
-html.xmas .tn-cats .service.active .ic{box-shadow:0 0 0 3px var(--green)}
-html.xmas .tn-cats .service .svc-hot{top:-2px;left:calc(50% + 14px)}
+/* ---- 4 danh mục Noel (ảnh đã có sẵn ô nền bo tròn) – gọn, vừa 4 ô trên 1 hàng ---- */
+html.xmas .tn-cats{padding:10px 2px 4px}
+html.xmas .tn-cats .service{flex:1 1 0;min-width:0;gap:4px;font-size:12px;padding-bottom:6px}
+html.xmas .tn-cats .service .ic{width:52px;height:52px;border-radius:16px;background:transparent!important;overflow:visible}
+html.xmas .tn-cats .service .ic img{width:52px;height:52px;border-radius:16px;object-fit:cover}
+html.xmas .tn-cats .service.active .ic{box-shadow:0 0 0 2.5px var(--green)}
+html.xmas .tn-cats .service .svc-hot{top:-3px;left:calc(50% + 10px);font-size:9px;padding:2px 5px}
 
 /* ---- Tiêu đề các trang khác (Hoạt động / Hộp thư / Tài khoản…): đầu trang đỏ có hoạ tiết Noel ---- */
 html.xmas .hero,html.xmas .hero.hung{background:#c7161d url(bg-xmas.jpg) center top/cover no-repeat!important}
@@ -57,3 +58,18 @@ html.xmas .sp2-pchip b{background:linear-gradient(180deg,#ee5a5a,#d62828)}
 /* ---- Thanh dưới & nút quay ---- */
 html.xmas #nav{border-top:2px solid #f3c6c6}
 html.xmas .slot{border-color:var(--green)}
+
+/* ---- Ông già Noel xuất hiện trên các quán: mỗi quán 1 hình, xoay vòng 7 hình theo thứ tự ---- */
+html.xmas .shop::after,html.xmas .tn-card::after{content:"";position:absolute;right:4px;bottom:3px;width:38px;height:38px;background:center/contain no-repeat;pointer-events:none;filter:drop-shadow(0 2px 2px rgba(90,0,0,.25))}
+html.xmas .tn-card{position:relative}
+html.xmas .tn-card::after{right:12px;bottom:auto;top:112px;width:46px;height:46px}
+html.xmas .shop:nth-child(7n+1)::after,html.xmas .tn-card:nth-child(7n+1)::after{background-image:url(santa-1.webp)}
+html.xmas .shop:nth-child(7n+2)::after,html.xmas .tn-card:nth-child(7n+2)::after{background-image:url(santa-2.webp)}
+html.xmas .shop:nth-child(7n+3)::after,html.xmas .tn-card:nth-child(7n+3)::after{background-image:url(santa-3.webp)}
+html.xmas .shop:nth-child(7n+4)::after,html.xmas .tn-card:nth-child(7n+4)::after{background-image:url(santa-4.webp)}
+html.xmas .shop:nth-child(7n+5)::after,html.xmas .tn-card:nth-child(7n+5)::after{background-image:url(santa-5.webp)}
+html.xmas .shop:nth-child(7n+6)::after,html.xmas .tn-card:nth-child(7n+6)::after{background-image:url(santa-6.webp)}
+html.xmas .shop:nth-child(7n)::after,html.xmas .tn-card:nth-child(7n)::after{background-image:url(santa-7.webp)}
+/* Santa nằm phía sau chữ / thẻ tag: màn hình hẹp có chồng nhau thì chữ vẫn đọc được */
+html.xmas .shop::after{z-index:0}
+html.xmas .shop .info{position:relative;z-index:1}
