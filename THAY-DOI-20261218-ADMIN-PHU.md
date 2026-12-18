@@ -1,6 +1,7 @@
 # Admin phụ (role `subadmin`) – 18/12/2026
 
 Quyền: xem + đổi TRẠNG THÁI đơn hàng, xử lý Gọi ship (nhận/tạo đơn/hoàn thành/hủy), bật/tắt Bảo trì, bật/tắt + chỉnh Phụ phí thời tiết.
+Admin phụ đồng thời là shipper: có ô chuyển giao diện Admin phụ / Shipper, bật ONLINE, nhận đơn, giao đơn, ví tài xế, rút tiền như shipper. Gán Zalo ID cho họ ở tab Người dùng → nhóm Admin phụ để nhận báo đơn.
 Không có: doanh thu, ví, rút tiền, người dùng, cửa hàng, khuyến mãi, xác nhận chuyển khoản, đổi phí ship, xóa đơn.
 
 ## Cách cấp

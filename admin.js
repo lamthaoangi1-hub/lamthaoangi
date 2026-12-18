@@ -147,7 +147,7 @@ export const panel = { key:'admin', title:'Quản trị', roles:['admin', 'subad
   const byNewest = (a, b) => (toDate(b.createdAt)?.getTime() || 0) - (toDate(a.createdAt)?.getTime() || 0);
   const userTable = (role, list) => {
     list = [...list].sort(byNewest);
-    const isS = role === 'seller', hasZ = isS || role === 'shipper', cols = 5 + (isS ? 1 : 0) + (hasZ ? 1 : 0) + (role === 'shipper' ? 1 : 0);
+    const isS = role === 'seller', hasZ = isS || role === 'shipper' || role === 'subadmin', cols = 5 + (isS ? 1 : 0) + (hasZ ? 1 : 0) + (role === 'shipper' ? 1 : 0);
     const zalo = u => `<td><input type="text" data-uzalo="${u.uid}" value="${esc(u.zaloId || '')}" placeholder="Zalo ID (nhận báo đơn)" style="min-width:150px"></td>`;
     return `<div class="card" style="overflow:auto"><table><tr><th>Tên</th><th>SĐT</th><th>Đăng ký lúc</th>${isS ? '<th>Cửa hàng</th>' : ''}${hasZ ? '<th>Zalo ID</th>' : ''}${role === 'shipper' ? '<th>Đội trưởng</th>' : ''}<th>Vai trò</th><th>Mật khẩu</th></tr>${list.length ? list.map(u => `<tr><td>${esc(u.name)}</td><td>${esc(u.phone)}</td><td style="white-space:nowrap">${regAt(u) ? esc(regAt(u)) : '<span class="muted">—</span>'}</td>${isS ? `<td><select data-ushop="${u.uid}" style="width:auto"><option value="">— chọn quán —</option>${shops.map(s => `<option value="${s.id}" ${u.shopId === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>${!u.shopId ? '<br><span class="badge warn">Chưa gán quán</span>' : (shops.some(s => s.id === u.shopId) ? '' : '<br><span class="badge warn">Quán đã gán không còn tồn tại – hãy chọn lại</span>')}</td>` : ''}${hasZ ? zalo(u) : ''}${role === 'shipper' ? `<td><label class="sw" style="margin:0"><input type="checkbox" data-uleader="${u.uid}" ${u.leader === true ? 'checked' : ''}>Đội trưởng</label></td>` : ''}<td>${roleSel(u)}</td><td><button class="btn sm o" data-rp="${u.uid}">Đặt lại MK</button></td></tr>`).join('') : `<tr><td colspan="${cols}" class="muted">Chưa có ai trong nhóm này</td></tr>`}</table></div>`;
   };
@@ -424,7 +424,7 @@ export const panel = { key:'admin', title:'Quản trị', roles:['admin', 'subad
     users.forEach(u => {
       const ids = String(u.zaloId || '').split(',').map(x => x.trim()).filter(Boolean);
       if (u.role === 'seller' && u.shopId) shopsMap[u.shopId] = [...(shopsMap[u.shopId] || []), ...ids];
-      if (u.role === 'shipper') shippers.push(...ids);
+      if (u.role === 'shipper' || u.role === 'subadmin') shippers.push(...ids);
     });
     await fb.saveNotify({ shops:shopsMap, shippers });
   };

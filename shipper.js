@@ -1,7 +1,7 @@
 import { shipBook } from './shipbook.js?v=20261216a';
 import { navHtml, fb, track, $, $$, esc, money, fmtTime, sameDay, badge, payText, newestFirst, toast, beep, mapLink, dirLink } from './panel.js?v=20261218a';
 
-export const panel = { key:'shipper', title:'Shipper', roles:['shipper', 'admin'], render(root, me) {
+export const panel = { key:'shipper', title:'Shipper', roles:['shipper', 'subadmin', 'admin'], render(root, me) {
   let tab = 'open', open = [], mine = [], err = '', pay = [], wf = null;
   try { wf = JSON.parse(localStorage.getItem('lt_shipBank') || 'null'); } catch (e) {}
   wf = { amt:'', bankName:'', bankAccount:'', bankHolder:'', ...(wf || {}) };
@@ -19,7 +19,7 @@ export const panel = { key:'shipper', title:'Shipper', roles:['shipper', 'admin'
       <div class="card"><h3>Các đơn được cộng vào ví</h3>${cr.length ? cr.map(o => `<div class="row sb" style="padding:6px 0;border-top:1px solid #eef0f2"><span>#${esc(o.code)} <span class="muted">· ${esc(fmtTime(o.updatedAt || o.createdAt))}</span></span><b style="color:var(--g)">+${money(credit(o))}</b></div>`).join('') : '<div class="muted">Chưa có đơn nào được cộng vào ví</div>'}</div>`;
   };
   /* ONLINE / OFFLINE: chỉ shipper đang ONLINE mới được báo đơn mới về Zalo (admin xem được ai đang online) */
-  const canToggle = me.role === 'shipper';
+  const canToggle = me.role === 'shipper' || me.role === 'subadmin';
   let online = false, presBusy = false, lastBeat = 0;
   /* Vị trí thật của shipper (GPS) → tính khoảng cách đường thẳng tới quán */
   let pos = null, posErr = '';

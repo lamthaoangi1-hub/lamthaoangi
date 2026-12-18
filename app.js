@@ -2003,7 +2003,7 @@
   }
 
   /* Tải sẵn lớp dữ liệu Firebase ngay từ đầu (song song với việc vẽ trang) thay vì đợi vẽ xong mới tải */
-  const fbReady = import('./fb.js?v=20261216a'); fbReady.catch(() => {});
+  const fbReady = import('./fb.js?v=20261218a'); fbReady.catch(() => {});
   function boot() {
     const first = tabOfHash(location.hash.slice(1));
     go(renderers[first] ? first : 'home', false);
